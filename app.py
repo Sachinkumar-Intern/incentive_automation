@@ -2581,80 +2581,32 @@ def admin_upload_page():
     title_col, opt_col = st.columns([0.70, 0.30], gap="small", vertical_alignment="center")
     with title_col:
         st.markdown('<div class="page-title">Upload & Run</div>', unsafe_allow_html=True)
-        if st.session_state.upload_scheme_selection == "PRERNA":
-            st.markdown('<div class="page-subtitle">Validate, archive, import and calculate PRERNA and DHOOM monthly incentive runs.</div>', unsafe_allow_html=True)
-        elif st.session_state.upload_scheme_selection == "1Click":
-            st.markdown('<div class="page-subtitle">Configure slabs, validate and calculate monthly 1Click performance incentives.</div>', unsafe_allow_html=True)
-        elif st.session_state.upload_scheme_selection == "1ClickApp":
-            st.markdown('<div class="page-subtitle">Validate and import Store Wise and EMP App Install files for monthly 1ClickApp incentives.</div>', unsafe_allow_html=True)
-        else:
-            st.markdown('<div class="page-subtitle">Validate offline sales and calculate monthly SnapUp performance incentives.</div>', unsafe_allow_html=True)
+        st.markdown('<div class="page-subtitle">Upload input files, validate formats, configure slabs, and execute monthly incentive calculations.</div>', unsafe_allow_html=True)
 
     with opt_col:
-        if st.session_state.upload_scheme_selection == "PRERNA":
-            tpl_name, tpl_bytes, tpl_mime = _get_template_file_data()
-            if tpl_name and tpl_bytes:
-                st.download_button(
-                    "⬇️ PRERNA / DHOOM Template",
-                    data=tpl_bytes,
-                    file_name=tpl_name,
-                    mime=tpl_mime,
-                    use_container_width=True,
-                    type="primary",
-                    key="upload_run_template_download",
-                )
-            else:
-                st.caption("Add a file containing 'template' in its name to this folder.")
+        tpl_name, tpl_bytes, tpl_mime = _get_template_file_data()
+        if tpl_name and tpl_bytes:
+            st.download_button(
+                "⬇️ PRERNA / DHOOM Template",
+                data=tpl_bytes,
+                file_name=tpl_name,
+                mime=tpl_mime,
+                use_container_width=True,
+                type="primary",
+                key="upload_run_template_download",
+            )
+        else:
+            st.caption("Add a file containing 'template' in its name to input folder.")
 
-    # Four scheme buttons: PRERNA/DHOOM | 1Click | 1ClickApp | SnapUp
-    scheme_col1, scheme_col2, scheme_col3, scheme_col4 = st.columns(4, gap="medium")
-    with scheme_col1:
-        if st.button(
-            "📁 PRERNA / DHOOM",
-            key="btn_upload_scheme_prerna",
-            type="primary" if st.session_state.upload_scheme_selection == "PRERNA" else "secondary",
-            use_container_width=True,
-        ):
-            if st.session_state.upload_scheme_selection != "PRERNA":
-                st.session_state.upload_scheme_selection = "PRERNA"
-                st.rerun()
+    # Four distinct tabs for instant, frictionless scheme navigation
+    tab_prerna, tab_1click, tab_1clickapp, tab_snapup = st.tabs([
+        "📁 PRERNA / DHOOM",
+        "⚡ 1Click",
+        "📱 1ClickApp",
+        "🎯 SnapUp",
+    ])
 
-    with scheme_col2:
-        if st.button(
-            "⚡ 1Click",
-            key="btn_upload_scheme_1click",
-            type="primary" if st.session_state.upload_scheme_selection == "1Click" else "secondary",
-            use_container_width=True,
-        ):
-            if st.session_state.upload_scheme_selection != "1Click":
-                st.session_state.upload_scheme_selection = "1Click"
-                st.rerun()
-
-    with scheme_col3:
-        if st.button(
-            "📱 1ClickApp",
-            key="btn_upload_scheme_1clickapp",
-            type="primary" if st.session_state.upload_scheme_selection == "1ClickApp" else "secondary",
-            use_container_width=True,
-        ):
-            if st.session_state.upload_scheme_selection != "1ClickApp":
-                st.session_state.upload_scheme_selection = "1ClickApp"
-                st.rerun()
-
-    with scheme_col4:
-        if st.button(
-            "🎯 SnapUp",
-            key="btn_upload_scheme_snapup",
-            type="primary" if st.session_state.upload_scheme_selection == "SnapUp" else "secondary",
-            use_container_width=True,
-        ):
-            if st.session_state.upload_scheme_selection != "SnapUp":
-                st.session_state.upload_scheme_selection = "SnapUp"
-                st.rerun()
-
-    st.markdown("<div style='margin-bottom:16px;'></div>", unsafe_allow_html=True)
-
-    if st.session_state.upload_scheme_selection == "PRERNA":
+    with tab_prerna:
         month = render_month_year_selector("Incentive Month", key="phase3_month")
 
         uploaded = {}
@@ -2667,9 +2619,9 @@ def admin_upload_page():
 
         b1, b2 = st.columns(2)
         with b1:
-            validate_clicked = st.button("Validate Files", type="primary", use_container_width=True)
+            validate_clicked = st.button("Validate Files", key="btn_val_prerna", type="primary", use_container_width=True)
         with b2:
-            run_clicked = st.button("Validate + Run Monthly Incentive", use_container_width=True)
+            run_clicked = st.button("Validate + Run Monthly Incentive", key="btn_run_prerna", use_container_width=True)
 
         if validate_clicked or run_clicked:
             results = []
@@ -2729,9 +2681,27 @@ def admin_upload_page():
             st.dataframe(pd.DataFrame(history), use_container_width=True, hide_index=True, row_height=24)
         else:
             st.info("No monthly runs recorded yet.")
-    else:
-        import snapup_importer
-        snapup_importer.render_snapup_importer(mode=st.session_state.upload_scheme_selection)
+
+    with tab_1click:
+        try:
+            import snapup_importer
+            snapup_importer.render_1click_upload_page()
+        except Exception as exc:
+            st.error(f"Error loading 1Click upload section: {exc}")
+
+    with tab_1clickapp:
+        try:
+            import snapup_importer
+            snapup_importer.render_1click_app_upload_page()
+        except Exception as exc:
+            st.error(f"Error loading 1ClickApp upload section: {exc}")
+
+    with tab_snapup:
+        try:
+            import snapup_importer
+            snapup_importer.render_snapup_upload_page()
+        except Exception as exc:
+            st.error(f"Error loading SnapUp upload section: {exc}")
 
 
 def admin_history_page():
@@ -4100,23 +4070,19 @@ def get_cached_1click_summary(month_str=None):
     """Fast lookup of 1Click KPI metrics for Home page without loading the full dataframe."""
     m_name = month_str or get_latest_run_month_str()
     try:
-        calc_path = os.path.join(os.path.dirname(__file__), "one_click_incentive_calculator.py")
-        code_mtime = os.path.getmtime(calc_path) if os.path.exists(calc_path) else 0
-        conn = db_connection()
-        cur = conn.cursor()
-        cur.execute("SELECT UNIX_TIMESTAMP(MAX(created_at)) FROM one_click_calculated_results WHERE month_name = %s", (m_name,))
-        row = cur.fetchone()
-        conn.close()
-        table_time = float(row[0]) if row and row[0] else 0.0
-        if table_time >= code_mtime:
-            from one_click_incentive_calculator import load_1click_summary_kpi_from_db
-            summary = load_1click_summary_kpi_from_db(m_name)
-            if summary:
-                return summary
+        from one_click_incentive_calculator import load_1click_summary_kpi_from_db
+        summary = load_1click_summary_kpi_from_db(m_name)
+        if summary and summary.get("count", 0) > 0:
+            return summary
     except Exception:
         pass
-    summary, _ = get_cached_1click_bundle(m_name)
-    return summary
+    if not month_str:
+        return {"count": 0, "total": 0.0, "avg": 0.0, "eligible": 0}
+    try:
+        summary, _ = get_cached_1click_bundle(m_name)
+        return summary
+    except Exception:
+        return {"count": 0, "total": 0.0, "avg": 0.0, "eligible": 0}
 
 
 @st.cache_data(ttl=300, show_spinner=False)
@@ -4128,25 +4094,9 @@ def _get_cached_1click_bundle_impl(m_name, version, force_recompute=False):
             load_and_process_all_1click_data,
             prepare_1click_display_df,
         )
-        calc_path = os.path.join(os.path.dirname(__file__), "one_click_incentive_calculator.py")
-        code_mtime = os.path.getmtime(calc_path) if os.path.exists(calc_path) else 0
 
-        table_is_stale = False
         if not force_recompute:
-            try:
-                conn = db_connection()
-                cur = conn.cursor()
-                cur.execute("SELECT UNIX_TIMESTAMP(MAX(created_at)) FROM one_click_calculated_results WHERE month_name = %s", (m_name,))
-                row = cur.fetchone()
-                conn.close()
-                table_time = float(row[0]) if row and row[0] else 0.0
-                if table_time < code_mtime:
-                    table_is_stale = True
-            except Exception:
-                pass
-
-        if not force_recompute and not table_is_stale:
-            # Fast path: load precalculated results from DB
+            # Fast path: load precalculated results directly from DB
             display_df = load_1click_results_from_db(m_name)
             if display_df is not None and not display_df.empty:
                 count = len(display_df)
@@ -4162,7 +4112,7 @@ def _get_cached_1click_bundle_impl(m_name, version, force_recompute=False):
                 }
                 return summary, display_df
 
-        # If not in table or force_recompute requested, calculate fresh and persist to database table
+        # Only if explicitly forced or database is truly empty, calculate fresh
         merged_df, _, _, _ = load_and_process_all_1click_data(incentive_month=m_name)
         display_df = prepare_1click_display_df(merged_df, month_name=m_name)
         save_1click_results_to_db(display_df, m_name)
@@ -4201,12 +4151,17 @@ def get_cached_1click_app_summary(month_str=None):
     try:
         from one_click_incentive_calculator import load_1click_summary_kpi_from_db
         summary = load_1click_summary_kpi_from_db(m_name, scheme_name="1ClickApp")
-        if summary:
+        if summary and summary.get("count", 0) > 0:
             return summary
     except Exception:
         pass
-    summary, _ = get_cached_1click_app_bundle(m_name)
-    return summary
+    if not month_str:
+        return {"count": 0, "total": 0.0, "avg": 0.0, "eligible": 0}
+    try:
+        summary, _ = get_cached_1click_app_bundle(m_name)
+        return summary
+    except Exception:
+        return {"count": 0, "total": 0.0, "avg": 0.0, "eligible": 0}
 
 
 @st.cache_data(ttl=300, show_spinner=False)
@@ -4234,7 +4189,7 @@ def _get_cached_1click_app_bundle_impl(m_name, version, force_recompute=False):
                 }
                 return summary, display_df
 
-        # Calculate fresh for 1ClickApp using dedicated App calculator
+        # Only if explicitly forced or database is empty, calculate fresh
         display_df = calculate_and_save_1click_app_incentives(m_name)
         if display_df is not None and not display_df.empty:
             count = len(display_df)
@@ -4430,9 +4385,9 @@ def home_page():
         from snapup_incentive_calculator import load_snapup_summary_kpi_from_db
         snapup_summary = load_snapup_summary_kpi_from_db(m_str) if m_str else None
         if not snapup_summary or snapup_summary.get("count", 0) == 0:
-            snapup_summary, _ = get_cached_snapup_bundle(m_str)
+            snapup_summary = {"count": 0, "total": 0.0, "avg": 0.0, "eligible": 0}
     except Exception:
-        snapup_summary = None
+        snapup_summary = {"count": 0, "total": 0.0, "avg": 0.0, "eligible": 0}
 
     st.markdown('<div class="section-shell">', unsafe_allow_html=True)
     st.markdown('<div class="section-title">📊 Overall Summary</div>', unsafe_allow_html=True)
@@ -5942,11 +5897,8 @@ def main():
         except Exception:
             pass
 
-        # Reset Upload & Run tab selection to first button ("PRERNA") when navigating from another page
         last_page = st.session_state.get("_last_visited_nav_page")
         if last_page != page:
-            if page == "Upload & Run":
-                st.session_state.upload_scheme_selection = "PRERNA"
             st.session_state["_last_visited_nav_page"] = page
 
         if st.button("Logout", use_container_width=True):
