@@ -1,0 +1,36 @@
+ Condition                                                   Current file                    
+ ----------------------------------------------------------  ------------------------------- 
+ PRERNA direct GA uses GA sales                              YES                         
+ PRERNA composite GA uses combined GA sales                  YES                         
+ FMCG composite                                              YES                         
+ FM-KIDS composite                                           YES                         
+ FM-LADIES composite                                         YES                         
+ FM-MENS composite                                           YES                         
+ FK-KIDS alias mapping                                       YES                         
+ PRERNA ADMIN/STORE uses GA sales                            NO — uses Store Target  
+ ADMIN/STORE checks designation basis                        YES                         
+ Group Alias role + ADMIN/STORE -> Wrong GA                  YES                         
+ DOJ >12 of previous month -> next month not eligible        YES                         
+ DOJ <=12 -> new >12 rule does not reject                    YES                         
+ Month after next can proceed                                YES                         
+ Same-month joining -> not eligible                          YES                         
+ Same-month joining checked before PRERNA cutoff             YES                         
+ December -> January handled                                 YES                         
+ NAPS bypasses joining-date rejection                        YES                         
+ FT minimum 20 paid days                                     YES                         
+ PT minimum 10 paid days                                     YES                         
+ Achievement minimum 100% default                            YES                         
+ GA minimum target 75,000 default                            YES                         
+ PT 50% factor                                               YES                         
+ NSO >7 days default                                         YES                         
+ NSO factor applied                                          YES                         
+ Achievement >100 increases PRERNA base payout               NO                          
+ Employee store matched to Store Master by store name        YES                         
+ Store id used for sales lookup                              YES                         
+ GA assignment store_id validated against employee store_id  NO                          
+ Missing GA assignment rejected for Group Alias roles        YES                         
+ Missing store rejected                                      YES                         
+ Missing designation rule rejected                           YES                         
+ Same-month exit rejected                                    YES                         
+ Following-month exit automatically rejected                 NO                          
+ Pre-calculation rejection still calculates achievement      NO                          

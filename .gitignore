@@ -1,0 +1,41 @@
+# Environment & Credentials
+.env
+*.env
+*.local
+
+# Virtual Environments
+.venv/
+venv/
+ENV/
+env/
+
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+
+# Local data & temporary folders
+input/
+uploaded_runs/
+incentive_output/
+backups/
+scratch/
+deploy_packages/
+*.zip
+
+# Data files (protect company business data)
+*.xlsx
+*.xls
+*.csv
+
+# Tool binaries
+cloudflared.exe
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.gemini/
+
