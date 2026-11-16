@@ -86,15 +86,16 @@ if %ERRORLEVEL% NEQ 0 (
     echo [OK] All dependencies verified and up to date.
 )
 
-:: 4. Database connectivity verification
+:: 4. Database connectivity verification & schema sync
 echo.
-echo [STEP 4/6] Verifying database connection...
+echo [STEP 4/6] Verifying database connection and schema tables...
 !PYTHON_CMD! config.py
 if %ERRORLEVEL% NEQ 0 (
     echo [ERROR] Database connection failed. Please check .env or MySQL service on 10.0.0.94!
     pause
     exit /b %ERRORLEVEL%
 )
+!PYTHON_CMD! ensure_db_schema.py
 
 :: 5. Gracefully terminate existing Streamlit process on port 8501
 echo.

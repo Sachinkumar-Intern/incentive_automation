@@ -1357,47 +1357,57 @@ def get_months():
     conn = db_connection()
     try:
         cursor = conn.cursor()
-        cursor.execute(
+        cursor.execute("SHOW TABLES")
+        existing_tables = {r[0].lower() for r in cursor.fetchall()}
+
+        subqueries = []
+        if 'upload_run' in existing_tables:
+            subqueries.append(
+                "SELECT incentive_month AS month_date, MAX(updated_at) AS last_run FROM upload_run WHERE status = 'COMPLETED' GROUP BY incentive_month"
+            )
+        if 'one_click_calculated_results' in existing_tables:
+            subqueries.append(
+                "SELECT STR_TO_DATE(CONCAT('01 ', month_name), '%d %M %Y') AS month_date, MAX(created_at) AS last_run FROM one_click_calculated_results GROUP BY month_name"
+            )
+        if 'incentive_calculation' in existing_tables:
+            subqueries.append(
+                "SELECT incentive_month AS month_date, MAX(calculated_at) AS last_run FROM incentive_calculation GROUP BY incentive_month"
+            )
+        if 'snapup_calculated_results' in existing_tables:
+            subqueries.append(
+                "SELECT STR_TO_DATE(CONCAT('01 ', month_name), '%d %M %Y') AS month_date, MAX(created_at) AS last_run FROM snapup_calculated_results GROUP BY month_name"
+            )
+        if 'one_click_app_store_wise' in existing_tables:
+            subqueries.append(
+                "SELECT STR_TO_DATE(CONCAT('01 ', month_name), '%d %M %Y') AS month_date, MAX(created_at) AS last_run FROM one_click_app_store_wise GROUP BY month_name"
+            )
+
+        if subqueries:
+            union_sql = " UNION ALL ".join(subqueries)
+            query = f"""
+                SELECT month_date
+                FROM ({union_sql}) AS all_runs
+                WHERE month_date IS NOT NULL
+                GROUP BY month_date
+                ORDER BY MAX(last_run) DESC
             """
-            SELECT month_date
-            FROM (
-                SELECT incentive_month AS month_date, MAX(updated_at) AS last_run
-                FROM upload_run
-                WHERE status = 'COMPLETED'
-                GROUP BY incentive_month
-                UNION ALL
-                SELECT STR_TO_DATE(CONCAT('01 ', month_name), '%d %M %Y') AS month_date, MAX(created_at) AS last_run
-                FROM one_click_calculated_results
-                GROUP BY month_name
-                UNION ALL
-                SELECT incentive_month AS month_date, MAX(calculated_at) AS last_run
+            cursor.execute(query)
+            rows = [r[0] for r in cursor.fetchall() if r[0] is not None]
+            if rows:
+                return rows
+
+        if 'incentive_calculation' in existing_tables:
+            cursor.execute(
+                """
+                SELECT DISTINCT incentive_month
                 FROM incentive_calculation
-                GROUP BY incentive_month
-                UNION ALL
-                SELECT STR_TO_DATE(CONCAT('01 ', month_name), '%d %M %Y') AS month_date, MAX(created_at) AS last_run
-                FROM snapup_calculated_results
-                GROUP BY month_name
-                UNION ALL
-                SELECT STR_TO_DATE(CONCAT('01 ', month_name), '%d %M %Y') AS month_date, MAX(created_at) AS last_run
-                FROM one_click_app_store_wise
-                GROUP BY month_name
-            ) AS all_runs
-            WHERE month_date IS NOT NULL
-            GROUP BY month_date
-            ORDER BY MAX(last_run) DESC
-            """
-        )
-        rows = [r[0] for r in cursor.fetchall()]
-        if rows:
-            return rows
-        cursor.execute(
-            """
-            SELECT DISTINCT incentive_month
-            FROM incentive_calculation
-            ORDER BY incentive_month DESC
-            """
-        )
-        return [r[0] for r in cursor.fetchall()]
+                ORDER BY incentive_month DESC
+                """
+            )
+            return [r[0] for r in cursor.fetchall() if r[0] is not None]
+        return []
+    except Exception:
+        return []
     finally:
         conn.close()
 
