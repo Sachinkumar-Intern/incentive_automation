@@ -50,9 +50,31 @@ if not exist ".env" (
 echo.
 echo [STEP 3/6] Detecting Python environment and verifying dependencies...
 set "PYTHON_CMD=python"
+python --version >nul 2>nul
+if %ERRORLEVEL% NEQ 0 (
+    py --version >nul 2>nul
+    if !ERRORLEVEL! EQU 0 (
+        set "PYTHON_CMD=py"
+    )
+)
+
 if exist ".venv\Scripts\python.exe" (
-    set "PYTHON_CMD=.venv\Scripts\python.exe"
-    echo   - Using local virtual environment: .venv
+    .venv\Scripts\python.exe -c "import sys" >nul 2>nul
+    if !ERRORLEVEL! EQU 0 (
+        set "PYTHON_CMD=.venv\Scripts\python.exe"
+        echo   - Using local virtual environment: .venv
+    ) else (
+        echo   [WARNING] Detected broken or copied .venv from another machine.
+        echo   [INFO] Removing old .venv and building a fresh virtual environment for this server...
+        rmdir /s /q ".venv" >nul 2>nul
+        !PYTHON_CMD! -m venv .venv >nul 2>nul
+        if exist ".venv\Scripts\python.exe" (
+            set "PYTHON_CMD=.venv\Scripts\python.exe"
+            echo   - Fresh virtual environment created successfully.
+        ) else (
+            echo   - Continuing with: !PYTHON_CMD!
+        )
+    )
 ) else (
     echo   - Using system Python: !PYTHON_CMD!
 )
