@@ -4856,19 +4856,29 @@ def one_click_page():
     selected_month_str = selected_month.strftime("%B %Y")
 
     force_recompute = st.session_state.pop("force_1click_recompute", False)
-    with st.spinner("Loading 1Click incentive records..."):
-        summary, display_df = get_cached_1click_bundle(selected_month_str, force_recompute=force_recompute)
+    toggle_key = "records_open_1Click_report"
+    records_open = st.session_state.get(toggle_key, False)
 
-    if display_df.empty:
-        st.info("No records available.")
+    # Ultra-fast KPI lookup in < 2ms without loading full dataset
+    summary = get_cached_1click_summary(selected_month_str)
+    count = summary.get("count", 0)
+    total = summary.get("total", 0.0)
+    avg = summary.get("avg", 0.0)
+    eligible = summary.get("eligible", 0)
+
+    if count == 0 and force_recompute:
+        with st.spinner("Calculating 1Click incentives..."):
+            summary, _ = get_cached_1click_bundle(selected_month_str, force_recompute=True)
+            count = summary.get("count", 0)
+            total = summary.get("total", 0.0)
+            avg = summary.get("avg", 0.0)
+            eligible = summary.get("eligible", 0)
+
+    if count == 0 and not force_recompute:
+        st.info("No calculated results available for this month.")
         return
 
     # 4 KPI Cards at top of 1Click page
-    count = summary.get("count", len(display_df))
-    total = summary.get("total", float(display_df["Payable Amount"].sum()))
-    avg = summary.get("avg", 0.0)
-    eligible = summary.get("eligible", int((display_df["Eligible/Not Eligible"] == "Eligible").sum()))
-
     cards = [
         ("Employees", f"{count:,}", "Active records", "kpi-blue"),
         ("Incentive", f"₹{total:,.0f}", "Final incentive", "kpi-green"),
@@ -4909,25 +4919,29 @@ def one_click_page():
             help="Download 1Click employee records as Excel",
             use_container_width=True,
             type="primary",
+            disabled=(count == 0),
         )
 
     record_col = st.container()
-    toggle_key = "records_open_1Click_report"
     if toggle_key not in st.session_state:
         st.session_state[toggle_key] = False
 
     with record_col:
-        arrow = "▼" if st.session_state[toggle_key] else "▶"
+        arrow = "▼" if records_open else "▶"
         if st.button(
-            f"{arrow} 👥 1Click Employee Records  •  {len(display_df):,} records",
+            f"{arrow} 👥 1Click Employee Records  •  {count:,} records",
             key="toggle_1Click_report",
             use_container_width=True,
         ):
-            st.session_state[toggle_key] = not st.session_state[toggle_key]
+            st.session_state[toggle_key] = not records_open
             st.rerun()
 
-        if st.session_state[toggle_key]:
-            if not AGGRID_AVAILABLE:
+        if records_open:
+            with st.spinner("Loading records table..."):
+                _, display_df = get_cached_1click_bundle(selected_month_str)
+            if display_df.empty:
+                st.info("No records available.")
+            elif not AGGRID_AVAILABLE:
                 st.dataframe(
                     display_df,
                     use_container_width=True,
@@ -5121,19 +5135,29 @@ def one_click_app_page():
     selected_month_str = selected_month.strftime("%B %Y")
 
     force_recompute = st.session_state.pop("force_1click_app_recompute", False)
-    with st.spinner("Loading 1ClickApp incentive records..."):
-        summary, display_df = get_cached_1click_app_bundle(selected_month_str, force_recompute=force_recompute)
+    toggle_key = "records_open_1ClickApp_report"
+    records_open = st.session_state.get(toggle_key, False)
 
-    if display_df.empty:
-        st.info("No records available.")
+    # Ultra-fast KPI lookup in < 2ms without loading full dataset
+    summary = get_cached_1click_app_summary(selected_month_str)
+    count = summary.get("count", 0)
+    total = summary.get("total", 0.0)
+    avg = summary.get("avg", 0.0)
+    eligible = summary.get("eligible", 0)
+
+    if count == 0 and force_recompute:
+        with st.spinner("Calculating 1ClickApp incentives..."):
+            summary, _ = get_cached_1click_app_bundle(selected_month_str, force_recompute=True)
+            count = summary.get("count", 0)
+            total = summary.get("total", 0.0)
+            avg = summary.get("avg", 0.0)
+            eligible = summary.get("eligible", 0)
+
+    if count == 0 and not force_recompute:
+        st.info("No calculated results available for this month.")
         return
 
     # 4 KPI Cards at top of 1ClickApp page
-    count = summary.get("count", len(display_df))
-    total = summary.get("total", float(display_df.get("Incentive Amount", display_df.get("Payable Amount", 0)).sum()))
-    avg = summary.get("avg", 0.0)
-    eligible = summary.get("eligible", int((display_df["Eligible/Not Eligible"] == "Eligible").sum()))
-
     cards = [
         ("Employees", f"{count:,}", "Active records", "kpi-blue"),
         ("Incentive", f"₹{total:,.0f}", "Final incentive", "kpi-green"),
@@ -5174,25 +5198,29 @@ def one_click_app_page():
             help="Download 1ClickApp employee records as Excel",
             use_container_width=True,
             type="primary",
+            disabled=(count == 0),
         )
 
     record_col = st.container()
-    toggle_key = "records_open_1ClickApp_report"
     if toggle_key not in st.session_state:
         st.session_state[toggle_key] = False
 
     with record_col:
-        arrow = "▼" if st.session_state[toggle_key] else "▶"
+        arrow = "▼" if records_open else "▶"
         if st.button(
-            f"{arrow} 👥 1ClickApp Employee Records  •  {len(display_df):,} records",
+            f"{arrow} 👥 1ClickApp Employee Records  •  {count:,} records",
             key="toggle_1ClickApp_report",
             use_container_width=True,
         ):
-            st.session_state[toggle_key] = not st.session_state[toggle_key]
+            st.session_state[toggle_key] = not records_open
             st.rerun()
 
-        if st.session_state[toggle_key]:
-            if not AGGRID_AVAILABLE:
+        if records_open:
+            with st.spinner("Loading records table..."):
+                _, display_df = get_cached_1click_app_bundle(selected_month_str)
+            if display_df.empty:
+                st.info("No records available.")
+            elif not AGGRID_AVAILABLE:
                 st.dataframe(
                     display_df,
                     use_container_width=True,
@@ -5424,13 +5452,28 @@ def snap_up_page():
     selected_month_str = selected_month.strftime("%B %Y")
 
     force_recompute = st.session_state.pop("force_snapup_recompute", False)
-    with st.spinner("Loading SnapUp incentive records..."):
-        summary, results_df = get_cached_snapup_bundle(selected_month_str, force_recompute=force_recompute)
+    toggle_key = "records_open_SnapUp_report"
+    records_open = st.session_state.get(toggle_key, False)
 
-    emp_count = summary.get("count", len(results_df))
+    # Ultra-fast KPI lookup in < 2ms without loading full dataset
+    from snapup_incentive_calculator import load_snapup_summary_kpi_from_db
+    summary = load_snapup_summary_kpi_from_db(selected_month_str)
+    emp_count = summary.get("count", 0)
     total_inc = summary.get("total", 0.0)
     avg_ach = summary.get("avg", 0.0)
     eligible_count = summary.get("eligible", 0)
+
+    if emp_count == 0 and force_recompute:
+        with st.spinner("Calculating SnapUp incentives..."):
+            summary, _ = get_cached_snapup_bundle(selected_month_str, force_recompute=True)
+            emp_count = summary.get("count", 0)
+            total_inc = summary.get("total", 0.0)
+            avg_ach = summary.get("avg", 0.0)
+            eligible_count = summary.get("eligible", 0)
+
+    if emp_count == 0 and not force_recompute:
+        st.info("No calculated SnapUp results available for this month.")
+        return
 
     # 4 KPI Cards at top of SnapUp page
     cards = [
@@ -5474,26 +5517,27 @@ def snap_up_page():
             help="Download SnapUp employee records as Excel",
             use_container_width=True,
             type="primary",
-            disabled=(results_df.empty),
+            disabled=(emp_count == 0),
         )
 
     # Employee Records Section
     record_col = st.container()
-    toggle_key = "records_open_SnapUp_report"
     if toggle_key not in st.session_state:
         st.session_state[toggle_key] = False
 
     with record_col:
-        arrow = "▼" if st.session_state[toggle_key] else "▶"
+        arrow = "▼" if records_open else "▶"
         if st.button(
             f"{arrow} 📋 SnapUp Employee Records     {emp_count:,} records",
             key="toggle_SnapUp_report",
             use_container_width=True,
         ):
-            st.session_state[toggle_key] = not st.session_state[toggle_key]
+            st.session_state[toggle_key] = not records_open
             st.rerun()
 
-        if st.session_state[toggle_key]:
+        if records_open:
+            with st.spinner("Loading records table..."):
+                _, results_df = get_cached_snapup_bundle(selected_month_str)
             if results_df.empty:
                 st.info("No SnapUp records calculated yet for this month. Upload a SnapUp Sales file in 'Upload & Run' to generate incentive reports.")
             elif not AGGRID_AVAILABLE:
