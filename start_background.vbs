@@ -5,3 +5,4 @@ Set fso = CreateObject("Scripting.FileSystemObject")
 strPath = fso.GetParentFolderName(WScript.ScriptFullName)
 WshShell.CurrentDirectory = strPath
 WshShell.Run "cmd.exe /c """ & strPath & "\run_server.bat""", 0, False
+
