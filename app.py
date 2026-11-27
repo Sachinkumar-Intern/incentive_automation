@@ -4,6 +4,7 @@ import json
 import os
 import secrets
 import subprocess
+import threading
 from io import BytesIO
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -839,9 +840,42 @@ def active_badge(active):
 
 PBKDF2_ITERATIONS = 310_000
 
+_DB_POOL = None
+_POOL_LOCK = threading.Lock()
+
+
+def get_db_pool():
+    global _DB_POOL
+    if _DB_POOL is None:
+        with _POOL_LOCK:
+            if _DB_POOL is None:
+                try:
+                    import mysql.connector.pooling
+                    pool_cfg = DB_CONFIG.copy()
+                    if pool_cfg.get("host") in ("localhost", None, ""):
+                        pool_cfg["host"] = "127.0.0.1"
+                    _DB_POOL = mysql.connector.pooling.MySQLConnectionPool(
+                        pool_name="app_conn_pool",
+                        pool_size=10,
+                        pool_reset_session=True,
+                        **pool_cfg,
+                    )
+                except Exception:
+                    _DB_POOL = False
+    return _DB_POOL if _DB_POOL else None
+
 
 def db_connection():
-    return mysql.connector.connect(**DB_CONFIG)
+    pool = get_db_pool()
+    if pool:
+        try:
+            return pool.get_connection()
+        except Exception:
+            pass
+    conn_cfg = DB_CONFIG.copy()
+    if conn_cfg.get("host") in ("localhost", None, ""):
+        conn_cfg["host"] = "127.0.0.1"
+    return mysql.connector.connect(**conn_cfg)
 
 
 def hash_password(password: str) -> str:
@@ -1232,6 +1266,7 @@ def get_allowed_filters(user):
         conn.close()
 
 
+@st.cache_data(ttl=300, show_spinner=False)
 def get_scheme_table_version(month_value, scheme_code) -> str:
     try:
         conn = db_connection()
@@ -1252,7 +1287,7 @@ def get_scheme_table_version(month_value, scheme_code) -> str:
         return ""
 
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=300, show_spinner=False)
 def _load_result_data_impl(month_value, scheme_code, allowed, version):
     conn = db_connection()
     try:
@@ -1352,7 +1387,7 @@ def load_result_data(month_value, scheme_code, allowed):
     return _load_result_data_impl(month_value, scheme_code, allowed, version)
 
 
-@st.cache_data(ttl=30, show_spinner=False)
+@st.cache_data(ttl=300, show_spinner=False)
 def get_months():
     conn = db_connection()
     try:
@@ -1732,7 +1767,7 @@ def render_records_grid(df, scheme_code, key_suffix):
     with download_row_right:
         st.download_button(
             "⬇️ Download",
-            data=grid_df.to_csv(index=False).encode("utf-8"),
+            data=lambda: grid_df.to_csv(index=False).encode("utf-8"),
             file_name=f"{scheme_code.lower()}_employee_records.csv",
             mime="text/csv",
             key=f"download_records_{scheme_code}_{key_suffix}",
@@ -3426,7 +3461,7 @@ def scoped_home_page():
 # ============================================================
 
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=300, show_spinner=False)
 def get_hris_active_employee_count(allowed=None):
     """Return count of active HRIS employee population (employment_status != 'Exited')."""
     allowed = allowed or {}
@@ -3508,7 +3543,7 @@ def get_employee_master_count(allowed):
     return get_hris_active_employee_count(allowed)
 
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=300, show_spinner=False)
 def get_overall_unique_eligible_count(month_str, allowed=None):
     """Return count of distinct employees eligible across all 5 schemes (no double counting)."""
     eligible_codes = set()
@@ -4051,6 +4086,7 @@ def render_admin_hierarchy(prerna, dhoom):
         _admin_hierarchy_dialog()
 
 
+@st.cache_data(ttl=300, show_spinner=False)
 def get_1click_table_version(month_name: str) -> str:
     try:
         conn = db_connection()
@@ -4058,10 +4094,7 @@ def get_1click_table_version(month_name: str) -> str:
         cur.execute("SELECT MAX(created_at) FROM one_click_calculated_results WHERE month_name = %s", (month_name,))
         row = cur.fetchone()
         conn.close()
-        db_ver = str(row[0]) if row and row[0] else ""
-        calc_path = os.path.join(os.path.dirname(__file__), "one_click_incentive_calculator.py")
-        code_mtime = str(os.path.getmtime(calc_path)) if os.path.exists(calc_path) else ""
-        return f"{db_ver}_{code_mtime}"
+        return str(row[0]) if row and row[0] else ""
     except Exception:
         return ""
 
@@ -4223,6 +4256,7 @@ def get_cached_1click_app_excel(month_str=None):
     return build_1click_app_excel_bytes(display_df, sheet_name="1ClickApp")
 
 
+@st.cache_data(ttl=300, show_spinner=False)
 def get_snapup_table_version(month_name: str) -> str:
     try:
         conn = db_connection()
@@ -4230,10 +4264,7 @@ def get_snapup_table_version(month_name: str) -> str:
         cur.execute("SELECT UNIX_TIMESTAMP(MAX(created_at)) FROM snapup_calculated_results WHERE month_name = %s", (month_name,))
         row = cur.fetchone()
         conn.close()
-        db_ver = str(row[0]) if row and row[0] else "0"
-        calc_path = os.path.join(os.path.dirname(__file__), "snapup_incentive_calculator.py")
-        code_mtime = str(os.path.getmtime(calc_path)) if os.path.exists(calc_path) else "0"
-        return f"{db_ver}_{code_mtime}"
+        return str(row[0]) if row and row[0] else "0"
     except Exception:
         return ""
 
@@ -5815,11 +5846,12 @@ def main():
 
     user = st.session_state.user
 
-    # Keep active session cookie synchronized in background
+    # Keep active session cookie synchronized in background once per session
     try:
         active_token = st.query_params.get("auth")
-        if active_token:
+        if active_token and st.session_state.get("_cookie_synced") != str(active_token):
             sync_session_cookie(str(active_token))
+            st.session_state["_cookie_synced"] = str(active_token)
     except Exception:
         pass
 

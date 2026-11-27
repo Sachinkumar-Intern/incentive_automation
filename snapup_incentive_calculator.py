@@ -1398,15 +1398,23 @@ def load_snapup_results_from_db(month_name: str) -> pd.DataFrame:
         conn.close()
 
 
+_SNAPUP_TABLES_INIT_DONE = False
+
 def load_snapup_summary_kpi_from_db(month_name: str, conn=None) -> dict[str, Any]:
     """Instant lookup of SnapUp KPI metrics (count, total, avg, eligible) directly from DB."""
+    global _SNAPUP_TABLES_INIT_DONE
     own_conn = False
     if conn is None:
         conn = _get_connection()
         own_conn = True
     try:
         cur = conn.cursor()
-        init_snapup_tables(conn)
+        if not _SNAPUP_TABLES_INIT_DONE:
+            try:
+                init_snapup_tables(conn)
+                _SNAPUP_TABLES_INIT_DONE = True
+            except Exception:
+                pass
         cur.execute("""
             SELECT 
                 COUNT(*),

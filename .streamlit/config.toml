@@ -4,8 +4,9 @@ address = "0.0.0.0"
 headless = true
 maxMessageSize = 500
 maxUploadSize = 500
-enableCORS = true
-enableXsrfProtection = true
+enableCORS = false
+enableXsrfProtection = false
+enableWebsocketCompression = true
 
 [browser]
 gatherUsageStats = false
@@ -15,6 +16,7 @@ fastReruns = true
 
 [client]
 toolbarMode = "minimal"
+showErrorDetails = false
 
 [theme]
 base = "light"

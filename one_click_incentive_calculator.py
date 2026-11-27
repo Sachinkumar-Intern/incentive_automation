@@ -2771,15 +2771,23 @@ def save_1click_results_to_db(display_df: pd.DataFrame, month_name: str, conn=No
             conn.close()
 
 
+_1CLICK_RESULTS_TABLE_ENSURED = False
+
 def load_1click_summary_kpi_from_db(month_name: str, scheme_name: str = "1Click", conn=None) -> dict[str, Any] | None:
     """Instant lookup of 1Click / 1ClickApp KPI metrics (count, total, avg, eligible) directly from DB."""
+    global _1CLICK_RESULTS_TABLE_ENSURED
     own_conn = False
     if conn is None:
         conn = mysql.connector.connect(**DB_CONFIG)
         own_conn = True
     try:
         cur = conn.cursor()
-        _ensure_1click_results_table(cur)
+        if not _1CLICK_RESULTS_TABLE_ENSURED:
+            try:
+                _ensure_1click_results_table(cur)
+                _1CLICK_RESULTS_TABLE_ENSURED = True
+            except Exception:
+                pass
         cur.execute(f"""
             SELECT 
                 COUNT(*),
