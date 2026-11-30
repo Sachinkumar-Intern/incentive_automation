@@ -72,6 +72,35 @@ def ensure_all_tables():
             conn.commit()
             print("  [OK] Table 'app_sessions' created.")
 
+        # Ensure employee_tracker_uploads table
+        if "employee_tracker_uploads" not in existing_tables:
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS `employee_tracker_uploads` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `month_str` VARCHAR(50) NOT NULL,
+                    `month_display` VARCHAR(50) DEFAULT NULL,
+                    `month_date` DATE DEFAULT NULL,
+                    `scheme_name` VARCHAR(150) NOT NULL,
+                    `period` VARCHAR(100) DEFAULT NULL,
+                    `employee_code` VARCHAR(50) NOT NULL,
+                    `employee_name` VARCHAR(255) DEFAULT NULL,
+                    `designation` VARCHAR(150) DEFAULT NULL,
+                    `doj` VARCHAR(50) DEFAULT NULL,
+                    `zone` VARCHAR(150) DEFAULT NULL,
+                    `region` VARCHAR(150) DEFAULT NULL,
+                    `location` VARCHAR(255) DEFAULT NULL,
+                    `payable_amount` DECIMAL(12, 2) DEFAULT 0.00,
+                    `payment_status` VARCHAR(255) DEFAULT NULL,
+                    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                    INDEX `idx_emp_month` (`employee_code`, `month_str`),
+                    INDEX `idx_month` (`month_str`),
+                    INDEX `idx_month_date` (`month_date`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            """)
+            conn.commit()
+            print("  [OK] Table 'employee_tracker_uploads' created.")
+
         print(f"[SUCCESS] Database schema check complete. Created {created_count} missing table(s). Total tables: {len(existing_tables)}")
         return True
     finally:

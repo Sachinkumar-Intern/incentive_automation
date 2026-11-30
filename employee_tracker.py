@@ -70,6 +70,32 @@ def init_employee_tracker_tables(conn=None) -> None:
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
         """)
 
+        # 3. Consolidated Employee Tracker Uploads Table (Direct File Ingestion)
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS `employee_tracker_uploads` (
+                `id` INT AUTO_INCREMENT PRIMARY KEY,
+                `month_str` VARCHAR(50) NOT NULL,
+                `month_display` VARCHAR(50) DEFAULT NULL,
+                `month_date` DATE DEFAULT NULL,
+                `scheme_name` VARCHAR(150) NOT NULL,
+                `period` VARCHAR(100) DEFAULT NULL,
+                `employee_code` VARCHAR(50) NOT NULL,
+                `employee_name` VARCHAR(255) DEFAULT NULL,
+                `designation` VARCHAR(150) DEFAULT NULL,
+                `doj` VARCHAR(50) DEFAULT NULL,
+                `zone` VARCHAR(150) DEFAULT NULL,
+                `region` VARCHAR(150) DEFAULT NULL,
+                `location` VARCHAR(255) DEFAULT NULL,
+                `payable_amount` DECIMAL(12, 2) DEFAULT 0.00,
+                `payment_status` VARCHAR(255) DEFAULT NULL,
+                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                INDEX `idx_emp_month` (`employee_code`, `month_str`),
+                INDEX `idx_month` (`month_str`),
+                INDEX `idx_month_date` (`month_date`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        """)
+
         # Check if default schemes are already seeded
         cur.execute("SELECT COUNT(*) FROM `employee_tracker_schemes`")
         count = cur.fetchone()[0]
@@ -253,7 +279,39 @@ def lookup_employee(code: str, conn=None) -> dict[str, Any] | None:
     try:
         cur = conn.cursor(dictionary=True)
 
-        # 1. Primary check in employee_master
+        # 1. Primary check in employee_tracker_uploads (Direct Valid Incentive Upload)
+        cur.execute("""
+            SELECT 
+                employee_code,
+                employee_name,
+                designation,
+                location,
+                zone,
+                region,
+                doj
+            FROM employee_tracker_uploads
+            WHERE TRIM(employee_code) IN (%s, %s)
+            ORDER BY id DESC
+            LIMIT 1
+        """, (raw_code, stripped_code))
+        row = cur.fetchone()
+        if row:
+            cur.close()
+            return {
+                "source": "employee_tracker_uploads",
+                "employee_id": None,
+                "employee_code": str(row.get("employee_code", "")).strip(),
+                "employee_name": str(row.get("employee_name", "") or "").strip().upper(),
+                "designation": str(row.get("designation", "") or "").strip(),
+                "store_name": str(row.get("location", "") or "").strip().upper(),
+                "zone": str(row.get("zone", "") or "").strip(),
+                "region": str(row.get("region", "") or "").strip(),
+                "status": "Active",
+                "date_of_joining": row.get("doj"),
+                "date_of_leaving": None,
+            }
+
+        # 2. Check in employee_master
         cur.execute("""
             SELECT 
                 employee_id,
@@ -287,7 +345,7 @@ def lookup_employee(code: str, conn=None) -> dict[str, Any] | None:
                 "date_of_leaving": row.get("date_of_leaving"),
             }
 
-        # 2. Fallback check in one_click_hris_ecom
+        # 3. Fallback check in one_click_hris_ecom
         cur.execute("""
             SELECT 
                 employee_code,
@@ -317,6 +375,7 @@ def lookup_employee(code: str, conn=None) -> dict[str, Any] | None:
                 "date_of_joining": row.get("joining_date"),
                 "date_of_leaving": None,
             }
+
         return None
     finally:
         if own_conn:
@@ -390,6 +449,119 @@ def get_employee_tracker_data(employee_code: str, selected_month_date: date) -> 
     try:
         cur = conn.cursor(dictionary=True)
 
+        # -----------------------------------------------------------------
+        # PRIORITY 1: Check Direct Uploaded Tracker File (employee_tracker_uploads)
+        # -----------------------------------------------------------------
+        cur.execute("""
+            SELECT 
+                scheme_name,
+                period,
+                employee_code,
+                employee_name,
+                designation,
+                doj,
+                zone,
+                region,
+                location,
+                payable_amount,
+                payment_status,
+                month_display,
+                month_str
+            FROM employee_tracker_uploads
+            WHERE TRIM(employee_code) IN (%s, %s)
+              AND (
+                  month_date = %s 
+                  OR UPPER(TRIM(month_str)) = UPPER(TRIM(%s)) 
+                  OR UPPER(TRIM(month_display)) = UPPER(TRIM(%s))
+              )
+            ORDER BY id ASC
+        """, (emp_c, emp_stripped, m_date_val, month_str, month_disp))
+        uploaded_recs = cur.fetchall()
+
+        if uploaded_recs:
+            first_r = uploaded_recs[0]
+            rows = []
+            total_payable = 0.0
+            for r in uploaded_recs:
+                amt = float(r["payable_amount"] or 0.0)
+                if amt > 0:
+                    total_payable += amt
+                status_str = str(r["payment_status"] or "").strip()
+                if not status_str:
+                    status_str = "Ok For Payment" if amt > 0 else "TG Not Achieved"
+                rows.append({
+                    "scheme": r["scheme_name"],
+                    "scheme_name": r["scheme_name"],
+                    "period": r.get("period") or period_disp,
+                    "payable_amount": amt,
+                    "remarks": status_str,
+                    "payment_status": status_str,
+                })
+
+            cur.close()
+            return {
+                "employee_code": emp_c,
+                "employee_name": first_r.get("employee_name") or emp.get("employee_name", ""),
+                "month_display": first_r.get("month_display") or month_disp,
+                "month_full": first_r.get("month_str") or month_str,
+                "period_display": first_r.get("period") or period_disp,
+                "designation": first_r.get("designation") or emp.get("designation", ""),
+                "location": first_r.get("location") or emp.get("store_name", ""),
+                "zone": first_r.get("zone") or emp.get("zone", ""),
+                "region": first_r.get("region") or emp.get("region", ""),
+                "rows": rows,
+                "total_payable": total_payable,
+            }
+
+        # Check if Valid Incentive Upload has been used
+        cur.execute("""
+            SELECT COUNT(*) AS total_for_month 
+            FROM employee_tracker_uploads 
+            WHERE month_date = %s 
+               OR UPPER(TRIM(month_str)) = UPPER(TRIM(%s)) 
+               OR UPPER(TRIM(month_display)) = UPPER(TRIM(%s))
+        """, (m_date_val, month_str, month_disp))
+        month_cnt = (cur.fetchone() or {}).get("total_for_month", 0)
+
+        if month_cnt > 0:
+            cur.close()
+            return {
+                "employee_code": emp_c,
+                "employee_name": emp.get("employee_name", ""),
+                "month_display": month_disp,
+                "month_full": month_str,
+                "period_display": period_disp,
+                "designation": emp.get("designation", ""),
+                "location": emp.get("store_name", ""),
+                "zone": emp.get("zone", ""),
+                "region": emp.get("region", ""),
+                "rows": [],
+                "total_payable": 0.0,
+                "not_in_upload": True,
+            }
+
+        cur.execute("SELECT COUNT(*) AS total_all FROM employee_tracker_uploads")
+        total_all = (cur.fetchone() or {}).get("total_all", 0)
+        if total_all > 0:
+            cur.close()
+            return {
+                "employee_code": emp_c,
+                "employee_name": emp.get("employee_name", ""),
+                "month_display": month_disp,
+                "month_full": month_str,
+                "period_display": period_disp,
+                "designation": emp.get("designation", ""),
+                "location": emp.get("store_name", ""),
+                "zone": emp.get("zone", ""),
+                "region": emp.get("region", ""),
+                "rows": [],
+                "total_payable": 0.0,
+                "not_in_upload": True,
+            }
+
+        # -----------------------------------------------------------------
+        # PRIORITY 2: Fallback to Calculation Tables Across Registered Schemes
+        # -----------------------------------------------------------------
         rows = []
         total_payable = 0.0
 
@@ -613,7 +785,16 @@ def render_employee_tracker_html(data: dict[str, Any]) -> str:
             </tr>
         """)
 
-    table_rows_str = "\n".join(rows_html)
+    if not rows_html:
+        table_rows_str = """
+            <tr>
+                <td colspan="3" style="padding:14px;border:1px solid #cbd5e1;font-size:12px;color:#64748b;text-align:center;font-weight:600;background:#f8fafc;">
+                    No valid incentive scheme records found for this period.
+                </td>
+            </tr>
+        """
+    else:
+        table_rows_str = "\n".join(rows_html)
 
     html = f"""
     <div style="max-width:700px;margin:4px auto;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#ffffff;border:1px solid #cbd5e1;box-shadow:0 2px 8px rgba(0,0,0,0.05);border-radius:6px;overflow:hidden;">
@@ -808,3 +989,360 @@ def build_employee_tracker_excel(data: dict[str, Any]) -> bytes:
     wb.save(buffer)
     buffer.seek(0)
     return buffer.getvalue()
+
+
+# =============================================================================
+# CONSOLIDATED EMPLOYEE TRACKER FILE UPLOADER & INGESTION
+# =============================================================================
+
+def parse_tracker_month(val: Any) -> tuple[str, str, date | None]:
+    """Parse various month representations into (month_full, month_display, month_date)."""
+    if pd.isna(val) or not val:
+        return "", "", None
+    if isinstance(val, (date, datetime, pd.Timestamp)):
+        d = date(val.year, val.month, 1)
+        return d.strftime("%B %Y"), d.strftime("%b-%y"), d
+    s = str(val).strip()
+    for fmt in ("%b-%y", "%b-%Y", "%B %Y", "%B-%Y", "%Y-%m-%d", "%d-%m-%Y", "%m/%Y", "%d/%m/%Y"):
+        try:
+            dt = datetime.strptime(s, fmt)
+            d = date(dt.year, dt.month, 1)
+            return d.strftime("%B %Y"), d.strftime("%b-%y"), d
+        except Exception:
+            pass
+    try:
+        dt = pd.to_datetime(s)
+        d = date(dt.year, dt.month, 1)
+        return d.strftime("%B %Y"), d.strftime("%b-%y"), d
+    except Exception:
+        return s, s, None
+
+
+def generate_tracker_sample_template() -> bytes:
+    """Generate Excel template with exact styling and headers matching user reference image."""
+    from openpyxl import Workbook
+    from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
+    from io import BytesIO
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Employee_Incentive_Tracker"
+
+    headers = [
+        "Month", "Scheme Name", "Period", "Emp Code", "Emp Name",
+        "Designation", "DOJ", "Zone", "Region", "Location",
+        "Payable Amount", "Payment Status"
+    ]
+
+    red_fill = PatternFill(start_color="B20000", end_color="B20000", fill_type="solid")
+    white_bold = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+    center_align = Alignment(horizontal="center", vertical="center")
+    thin_border = Border(
+        left=Side(style="thin", color="CBD5E1"),
+        right=Side(style="thin", color="CBD5E1"),
+        top=Side(style="thin", color="CBD5E1"),
+        bottom=Side(style="thin", color="CBD5E1")
+    )
+
+    for col_idx, h in enumerate(headers, 1):
+        c = ws.cell(row=1, column=col_idx, value=h)
+        c.fill = red_fill
+        c.font = white_bold
+        c.alignment = center_align
+        c.border = thin_border
+
+    sample_rows = [
+        ["Sep-26", "1Click App", "01-09-26 to 30-09-26", "10595", "RAJNIKANT", "Associate", "01-Jun-12", "North", "DELHI NCR", "LAXMINAGAR", 0, "TG Not Achieved"],
+        ["Sep-26", "1Click App", "01-09-26 to 30-09-26", "12568", "ANURADHA ARYA", "Associate", "01-Feb-13", "North", "DELHI NCR", "SAHARANPUR", 100, "Ok For Payment"],
+        ["Sep-26", "SnapUp", "01-09-26 to 30-09-26", "10595", "RAJNIKANT", "Associate", "01-Jun-12", "North", "DELHI NCR", "LAXMINAGAR", 250, "Ok For Payment"],
+        ["Sep-26", "PRERNA", "01-09-26 to 30-09-26", "10595", "RAJNIKANT", "Associate", "01-Jun-12", "North", "DELHI NCR", "LAXMINAGAR", 500, "Ok For Payment"],
+        ["Sep-26", "DHOOM", "01-09-26 to 30-09-26", "14220", "KUMAR VEER", "Store Manager", "15-Mar-15", "South", "TAMIL NADU", "VELLORE", 1200, "Ok For Payment"],
+    ]
+
+    for r_idx, row in enumerate(sample_rows, 2):
+        for c_idx, val in enumerate(row, 1):
+            c = ws.cell(row=r_idx, column=c_idx, value=val)
+            c.alignment = center_align
+            c.border = thin_border
+            if c_idx == 11 and isinstance(val, (int, float)):
+                c.number_format = "#,##0"
+
+    widths = [12, 16, 22, 14, 22, 16, 14, 12, 16, 18, 16, 18]
+    for idx, w in enumerate(widths, 1):
+        col_letter = chr(64 + idx)
+        ws.column_dimensions[col_letter].width = w
+
+    buf = BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return buf.getvalue()
+
+
+def parse_tracker_file(uploaded_file) -> tuple[pd.DataFrame | None, str, dict[str, Any]]:
+    """Parse, validate, and clean uploaded employee tracker file."""
+    try:
+        fname = getattr(uploaded_file, "name", "").lower()
+        if fname.endswith(".csv"):
+            df = pd.read_csv(uploaded_file)
+        else:
+            df = pd.read_excel(uploaded_file)
+    except Exception as exc:
+        return None, f"Failed to read file: {exc}", {}
+
+    if df.empty:
+        return None, "The uploaded file contains no data rows.", {}
+
+    # Flexible column matching
+    col_map = {}
+    aliases = {
+        "month": ["month", "incentive month", "mon", "period month"],
+        "scheme_name": ["scheme name", "scheme", "scheme_name", "scheme title"],
+        "period": ["period", "incentive period", "date range", "period range"],
+        "employee_code": ["emp code", "employee code", "empcode", "emp_code", "emp id", "code"],
+        "employee_name": ["emp name", "employee name", "name", "emp_name"],
+        "designation": ["designation", "desg", "role", "designation name"],
+        "doj": ["doj", "date of joining", "date_of_joining", "joining date"],
+        "zone": ["zone"],
+        "region": ["region"],
+        "location": ["location", "store", "store name", "store_name", "site", "site name"],
+        "payable_amount": ["payable amount", "payable_amount", "amount", "incentive", "incentive amount", "incentive_amount", "final incentive", "payable"],
+        "payment_status": ["payment status", "payment_status", "rejection reason", "rejection_reason", "reason", "remarks", "status", "eligibility", "payment remarks"],
+    }
+
+    raw_cols = {str(c).strip().lower().replace("_", " ").replace("-", " "): c for c in df.columns}
+    for target_key, alias_list in aliases.items():
+        for al in alias_list:
+            if al in raw_cols:
+                col_map[target_key] = raw_cols[al]
+                break
+
+    required = ["month", "scheme_name", "employee_code", "payable_amount"]
+    missing = [req for req in required if req not in col_map]
+    if missing:
+        return None, f"Missing required column(s): {', '.join(missing)}. Please use the template format.", {}
+
+    parsed_rows = []
+    for _, row in df.iterrows():
+        raw_code = str(row[col_map["employee_code"]]).split(".")[0].strip()
+        if not raw_code or raw_code.lower() in ("nan", "none", ""):
+            continue
+
+        raw_month = row[col_map["month"]]
+        month_full, month_disp, month_date = parse_tracker_month(raw_month)
+
+        scheme = str(row[col_map["scheme_name"]]).strip() if pd.notna(row[col_map["scheme_name"]]) else ""
+        period = str(row[col_map["period"]]).strip() if "period" in col_map and pd.notna(row[col_map["period"]]) else ""
+        emp_name = str(row[col_map["employee_name"]]).strip() if "employee_name" in col_map and pd.notna(row[col_map["employee_name"]]) else ""
+        desig = str(row[col_map["designation"]]).strip() if "designation" in col_map and pd.notna(row[col_map["designation"]]) else ""
+        doj = str(row[col_map["doj"]]).strip() if "doj" in col_map and pd.notna(row[col_map["doj"]]) else ""
+        zone = str(row[col_map["zone"]]).strip() if "zone" in col_map and pd.notna(row[col_map["zone"]]) else ""
+        region = str(row[col_map["region"]]).strip() if "region" in col_map and pd.notna(row[col_map["region"]]) else ""
+        location = str(row[col_map["location"]]).strip() if "location" in col_map and pd.notna(row[col_map["location"]]) else ""
+
+        amt_val = row[col_map["payable_amount"]]
+        try:
+            amt = float(amt_val) if pd.notna(amt_val) else 0.0
+        except Exception:
+            amt = 0.0
+
+        status = str(row[col_map["payment_status"]]).strip() if "payment_status" in col_map and pd.notna(row[col_map["payment_status"]]) else ""
+        if not status:
+            status = "Ok For Payment" if amt > 0 else "TG Not Achieved"
+
+        parsed_rows.append({
+            "month_str": month_full,
+            "month_display": month_disp,
+            "month_date": month_date,
+            "scheme_name": scheme,
+            "period": period,
+            "employee_code": raw_code,
+            "employee_name": emp_name,
+            "designation": desig,
+            "doj": doj,
+            "zone": zone,
+            "region": region,
+            "location": location,
+            "payable_amount": amt,
+            "payment_status": status,
+        })
+
+    if not parsed_rows:
+        return None, "No valid employee incentive records could be parsed from the file.", {}
+
+    cleaned_df = pd.DataFrame(parsed_rows)
+    info = {
+        "total_rows": len(cleaned_df),
+        "unique_employees": cleaned_df["employee_code"].nunique(),
+        "unique_schemes": cleaned_df["scheme_name"].unique().tolist(),
+        "months": [m for m in cleaned_df["month_display"].unique() if m],
+        "total_amount": float(cleaned_df["payable_amount"].sum()),
+    }
+    return cleaned_df, "", info
+
+
+def save_employee_tracker_upload(df: pd.DataFrame, replace_existing: bool = True) -> tuple[int, int, str]:
+    """Save cleaned employee tracker DataFrame into employee_tracker_uploads table."""
+    init_employee_tracker_tables()
+    conn = _get_connection()
+    try:
+        cur = conn.cursor()
+        months_in_file = [m for m in df["month_str"].unique() if m]
+
+        if replace_existing and months_in_file:
+            placeholders = ",".join(["%s"] * len(months_in_file))
+            cur.execute(f"DELETE FROM employee_tracker_uploads WHERE month_str IN ({placeholders})", tuple(months_in_file))
+
+        insert_sql = """
+            INSERT INTO employee_tracker_uploads (
+                month_str, month_display, month_date, scheme_name, period,
+                employee_code, employee_name, designation, doj, zone, region, location,
+                payable_amount, payment_status
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        """
+        rows_to_insert = []
+        for _, r in df.iterrows():
+            rows_to_insert.append((
+                r["month_str"],
+                r["month_display"],
+                r["month_date"],
+                r["scheme_name"],
+                r["period"],
+                r["employee_code"],
+                r["employee_name"],
+                r["designation"],
+                r["doj"],
+                r["zone"],
+                r["region"],
+                r["location"],
+                r["payable_amount"],
+                r["payment_status"],
+            ))
+
+        cur.executemany(insert_sql, rows_to_insert)
+        conn.commit()
+        inserted_count = len(rows_to_insert)
+        unique_emps = df["employee_code"].nunique()
+        months_str = ", ".join(months_in_file)
+        cur.close()
+        return inserted_count, unique_emps, months_str
+    finally:
+        conn.close()
+
+
+def get_uploaded_tracker_history() -> list[dict[str, Any]]:
+    """Retrieve history of months uploaded to employee_tracker_uploads."""
+    init_employee_tracker_tables()
+    conn = _get_connection()
+    try:
+        cur = conn.cursor(dictionary=True)
+        cur.execute("""
+            SELECT 
+                month_str,
+                month_display,
+                MIN(month_date) AS month_date,
+                COUNT(*) AS total_records,
+                COUNT(DISTINCT employee_code) AS unique_employees,
+                SUM(payable_amount) AS total_amount,
+                MAX(created_at) AS last_uploaded
+            FROM employee_tracker_uploads
+            GROUP BY month_str, month_display
+            ORDER BY MIN(month_date) DESC, MAX(created_at) DESC
+        """)
+        rows = cur.fetchall()
+        cur.close()
+        return rows
+    finally:
+        conn.close()
+
+
+def delete_uploaded_tracker_month(month_str: str) -> None:
+    """Delete all tracker records for a specific month."""
+    conn = _get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("DELETE FROM employee_tracker_uploads WHERE month_str = %s", (month_str,))
+        conn.commit()
+        cur.close()
+    finally:
+        conn.close()
+
+
+def render_employee_tracker_upload_section() -> None:
+    """Streamlit UI component to upload, validate, and manage valid incentive files."""
+    import streamlit as st
+
+    top_left, top_right = st.columns([0.65, 0.35], gap="medium", vertical_alignment="center")
+    with top_left:
+        st.markdown("### 📤 Valid Incentive Upload")
+        st.caption("Upload the verified employee incentive file. The Employee Incentive Tracker sources all scheme names, payable amounts, rejection reasons, and employee details directly from this file.")
+
+    with top_right:
+        template_bytes = generate_tracker_sample_template()
+        st.download_button(
+            "⬇️ Download Valid Incentive Template (.xlsx)",
+            data=template_bytes,
+            file_name="Valid_Incentive_Upload_Template.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            use_container_width=True,
+            type="primary",
+            key="emp_tracker_template_dl_btn",
+            help="Download the sample Excel template matching the required columns and format.",
+        )
+
+    st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
+
+    uploaded_file = st.file_uploader(
+        "Select Valid Incentive File (.xlsx, .xls, .csv)",
+        type=["xlsx", "xls", "csv"],
+        key="emp_tracker_file_uploader_widget",
+        help="Upload the Excel or CSV file containing employee incentive records.",
+    )
+
+    if uploaded_file is not None:
+        cleaned_df, err, info = parse_tracker_file(uploaded_file)
+        if err:
+            st.error(f"❌ Validation Error: {err}")
+        else:
+            st.success(f"✅ File format validated successfully! Ready to import **{info['total_rows']:,}** records.")
+
+            c1, c2, c3, c4 = st.columns(4, gap="small")
+            with c1:
+                st.metric("Total Records", f"{info['total_rows']:,}")
+            with c2:
+                st.metric("Unique Employees", f"{info['unique_employees']:,}")
+            with c3:
+                st.metric("Total Incentive", f"₹{info['total_amount']:,.0f}")
+            with c4:
+                st.metric("Detected Month(s)", ", ".join(info["months"]))
+
+            st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
+            col_btn, _ = st.columns([0.35, 0.65])
+            with col_btn:
+                if st.button("💾 Save Valid Incentive Data", type="primary", use_container_width=True, key="btn_save_emp_tracker"):
+                    with st.spinner("Saving records to database..."):
+                        ins_count, emp_count, m_str = save_employee_tracker_upload(cleaned_df, replace_existing=True)
+                        st.cache_data.clear()
+                        st.success(f"🎉 Successfully imported {ins_count:,} records for {emp_count:,} employees across: {m_str}!")
+                        st.rerun()
+
+    st.markdown("---")
+    st.subheader("📋 Valid Incentive Upload History")
+    history = get_uploaded_tracker_history()
+    if history:
+        hist_df = pd.DataFrame(history)
+        hist_df = hist_df.rename(columns={
+            "month_display": "Month",
+            "total_records": "Records",
+            "unique_employees": "Employees",
+            "total_amount": "Total Incentive (₹)",
+            "last_uploaded": "Uploaded At",
+        })
+        hist_df["Total Incentive (₹)"] = hist_df["Total Incentive (₹)"].apply(lambda x: f"₹{float(x):,.0f}" if pd.notna(x) else "₹0")
+        st.dataframe(
+            hist_df[["Month", "Records", "Employees", "Total Incentive (₹)", "Uploaded At"]],
+            use_container_width=True,
+            hide_index=True,
+            row_height=28,
+        )
+    else:
+        st.info("No employee tracker records uploaded yet. Upload a file above to populate the tracker dashboard.")

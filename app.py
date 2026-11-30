@@ -1065,49 +1065,32 @@ def destroy_auth_session(token: str):
         pass
 
 
-def sync_session_cookie(token: str | None):
-    """Keep browser cookie synchronized with active session."""
+def sync_session_cookie(token: str | None = None):
+    """Clear legacy browser cookies to ensure every new browser visit requires explicit authentication."""
     try:
         import streamlit.components.v1 as components
-        if token:
-            js = f"""
-            <script>
-            try {{
-                document.cookie = "st_auth={token}; path=/; max-age=604800; SameSite=Lax";
-                if (window.parent && window.parent.document) {{
-                    window.parent.document.cookie = "st_auth={token}; path=/; max-age=604800; SameSite=Lax";
-                }}
-            }} catch(e) {{}}
-            </script>
-            """
-        else:
-            js = """
-            <script>
-            try {{
-                document.cookie = "st_auth=; path=/; max-age=0; SameSite=Lax";
-                if (window.parent && window.parent.document) {{
-                    window.parent.document.cookie = "st_auth=; path=/; max-age=0; SameSite=Lax";
-                }}
-            }} catch(e) {{}}
-            </script>
-            """
+        js = """
+        <script>
+        try {
+            document.cookie = "st_auth=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax";
+            if (window.parent && window.parent.document) {
+                window.parent.document.cookie = "st_auth=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax";
+            }
+        } catch(e) {}
+        </script>
+        """
         components.html(js, height=0, width=0)
     except Exception:
         pass
 
 
 def logout_user(user_id=None, audit_msg=""):
-    """Completely log out user, clear session token, cookie, and reload."""
+    """Completely log out user, clear session token, cookie, and reload to login screen."""
     auth_token = None
     try:
         auth_token = st.query_params.pop("auth", None)
     except Exception:
         pass
-    if not auth_token and hasattr(st, "context") and hasattr(st.context, "cookies"):
-        try:
-            auth_token = st.context.cookies.get("st_auth")
-        except Exception:
-            pass
     if auth_token:
         destroy_auth_session(str(auth_token))
     sync_session_cookie(None)
@@ -1415,6 +1398,10 @@ def get_months():
         if 'one_click_app_store_wise' in existing_tables:
             subqueries.append(
                 "SELECT STR_TO_DATE(CONCAT('01 ', month_name), '%d %M %Y') AS month_date, MAX(created_at) AS last_run FROM one_click_app_store_wise GROUP BY month_name"
+            )
+        if 'employee_tracker_uploads' in existing_tables:
+            subqueries.append(
+                "SELECT month_date, MAX(created_at) AS last_run FROM employee_tracker_uploads WHERE month_date IS NOT NULL GROUP BY month_date"
             )
 
         if subqueries:
@@ -2019,6 +2006,9 @@ def render_scheme_section(df, scheme_code):
 
 
 def login_screen():
+    # Purge any stale browser cookie from past sessions
+    sync_session_cookie(None)
+
     # Brand logos OUTSIDE the box on the top with a little bigger size
     if vmart_logo_uri and unlimited_logo_uri and limeroad_logo_uri:
         st.markdown(
@@ -2078,7 +2068,6 @@ def login_screen():
                             st.query_params["auth"] = auth_token
                         except Exception:
                             pass
-                        sync_session_cookie(auth_token)
                         audit(None, "EMPLOYEE_LOGIN", f"Employee login: {emp['employee_name']} ({emp['employee_code']})")
                         st.rerun()
                     else:
@@ -2113,7 +2102,6 @@ def login_screen():
                             st.query_params["auth"] = auth_token
                         except Exception:
                             pass
-                        sync_session_cookie(auth_token)
                         audit(user["user_id"], "LOGIN", f"Successful login for {user['username']}")
                         st.rerun()
                     else:
@@ -2152,9 +2140,10 @@ def admin_user_management():
         ("Admin / Scoped / Viewer", f"{admin_users:,} / {scoped_users:,} / {viewer_users:,}", "Full / Assigned / Read-only", "kpi-purple"),
     ])
 
-    tab_users, tab_schemes, tab_preview = st.tabs([
+    tab_users, tab_valid_upload, tab_schemes, tab_preview = st.tabs([
         "👥 User Accounts & Access", 
-        "📋 Employee Tracker Schemes", 
+        "📤 Valid Incentive Upload",
+        "📋 Tracker Schemes Config",
         "🔍 Employee Tracker Preview"
     ])
 
@@ -2390,6 +2379,12 @@ def admin_user_management():
 
 
 
+    with tab_valid_upload:
+        st.markdown('<div class="section-shell">', unsafe_allow_html=True)
+        from employee_tracker import render_employee_tracker_upload_section
+        render_employee_tracker_upload_section()
+        st.markdown('</div>', unsafe_allow_html=True)
+
     with tab_schemes:
         st.markdown('<div class="section-shell">', unsafe_allow_html=True)
         st.markdown('<div class="section-title">📋 Configured Tracker Schemes</div>', unsafe_allow_html=True)
@@ -2613,27 +2608,10 @@ def admin_upload_page():
     if "upload_scheme_selection" not in st.session_state:
         st.session_state.upload_scheme_selection = "PRERNA"
 
-    title_col, opt_col = st.columns([0.70, 0.30], gap="small", vertical_alignment="center")
-    with title_col:
-        st.markdown('<div class="page-title">Upload & Run</div>', unsafe_allow_html=True)
-        st.markdown('<div class="page-subtitle">Upload input files, validate formats, configure slabs, and execute monthly incentive calculations.</div>', unsafe_allow_html=True)
+    st.markdown('<div class="page-title">Upload & Run</div>', unsafe_allow_html=True)
+    st.markdown('<div class="page-subtitle">Upload input files, validate formats, configure slabs, and execute monthly incentive calculations.</div>', unsafe_allow_html=True)
 
-    with opt_col:
-        tpl_name, tpl_bytes, tpl_mime = _get_template_file_data()
-        if tpl_name and tpl_bytes:
-            st.download_button(
-                "⬇️ PRERNA / DHOOM Template",
-                data=tpl_bytes,
-                file_name=tpl_name,
-                mime=tpl_mime,
-                use_container_width=True,
-                type="primary",
-                key="upload_run_template_download",
-            )
-        else:
-            st.caption("Add a file containing 'template' in its name to input folder.")
-
-    # Four distinct tabs for instant, frictionless scheme navigation
+    # Five distinct tabs for instant, frictionless scheme navigation
     tab_prerna, tab_1click, tab_1clickapp, tab_snapup = st.tabs([
         "📁 PRERNA / DHOOM",
         "⚡ 1Click",
@@ -2642,7 +2620,35 @@ def admin_upload_page():
     ])
 
     with tab_prerna:
-        month = render_month_year_selector("Incentive Month", key="phase3_month")
+        month_col, tpl_col, logic_col = st.columns([0.46, 0.27, 0.27], gap="small", vertical_alignment="bottom")
+        with month_col:
+            month = render_month_year_selector("Incentive Month", key="phase3_month")
+        with tpl_col:
+            tpl_name, tpl_bytes, tpl_mime = _get_template_file_data()
+            if tpl_name and tpl_bytes:
+                st.download_button(
+                    "⬇️ PRERNA / DHOOM Template",
+                    data=tpl_bytes,
+                    file_name=tpl_name,
+                    mime=tpl_mime,
+                    use_container_width=True,
+                    type="primary",
+                    key="upload_run_template_download",
+                )
+            else:
+                st.caption("Add a file containing 'template' in its name to input folder.")
+        with logic_col:
+            from incentive_logic_docs import get_logic_file_bundle
+            l_name, l_bytes, l_mime = get_logic_file_bundle("PRERNA_DHOOM")
+            st.download_button(
+                "📄 PRERNA / DHOOM Logic",
+                data=l_bytes,
+                file_name=l_name,
+                mime=l_mime,
+                use_container_width=True,
+                key="upload_prerna_logic_download",
+                help="Download detailed conditions and calculation logic for PRERNA & DHOOM",
+            )
 
         uploaded = {}
         columns = st.columns(2, gap="medium")
@@ -2718,6 +2724,19 @@ def admin_upload_page():
             st.info("No monthly runs recorded yet.")
 
     with tab_1click:
+        _, logic_col = st.columns([0.72, 0.28])
+        with logic_col:
+            from incentive_logic_docs import get_logic_file_bundle
+            l_name, l_bytes, l_mime = get_logic_file_bundle("1CLICK")
+            st.download_button(
+                "📄 1Click Incentive Logic",
+                data=l_bytes,
+                file_name=l_name,
+                mime=l_mime,
+                use_container_width=True,
+                key="upload_1click_logic_download",
+                help="Download detailed conditions, slabs, and calculation logic for 1Click",
+            )
         try:
             import snapup_importer
             snapup_importer.render_1click_upload_page()
@@ -2725,6 +2744,19 @@ def admin_upload_page():
             st.error(f"Error loading 1Click upload section: {exc}")
 
     with tab_1clickapp:
+        _, logic_col = st.columns([0.72, 0.28])
+        with logic_col:
+            from incentive_logic_docs import get_logic_file_bundle
+            l_name, l_bytes, l_mime = get_logic_file_bundle("1CLICKAPP")
+            st.download_button(
+                "📄 1ClickApp Incentive Logic",
+                data=l_bytes,
+                file_name=l_name,
+                mime=l_mime,
+                use_container_width=True,
+                key="upload_1clickapp_logic_download",
+                help="Download detailed conditions, slabs, and calculation logic for 1ClickApp",
+            )
         try:
             import snapup_importer
             snapup_importer.render_1click_app_upload_page()
@@ -2732,11 +2764,26 @@ def admin_upload_page():
             st.error(f"Error loading 1ClickApp upload section: {exc}")
 
     with tab_snapup:
+        _, logic_col = st.columns([0.72, 0.28])
+        with logic_col:
+            from incentive_logic_docs import get_logic_file_bundle
+            l_name, l_bytes, l_mime = get_logic_file_bundle("SNAPUP")
+            st.download_button(
+                "📄 SnapUp Incentive Logic",
+                data=l_bytes,
+                file_name=l_name,
+                mime=l_mime,
+                use_container_width=True,
+                key="upload_snapup_logic_download",
+                help="Download detailed conditions, rate cards, and calculation logic for SnapUp",
+            )
         try:
             import snapup_importer
             snapup_importer.render_snapup_upload_page()
         except Exception as exc:
             st.error(f"Error loading SnapUp upload section: {exc}")
+
+
 
 
 def admin_history_page():
@@ -5778,7 +5825,8 @@ def run_existing_calculator_page():
 
 def employee_incentive_tracker_page():
     user = st.session_state.user
-    emp_code = str(user.get("emp_code") or user.get("username", "")).strip()
+    role = str(user.get("role", "")).upper()
+    is_employee = (role == "EMPLOYEE")
 
     from employee_tracker import get_employee_tracker_data, render_employee_tracker_html, build_employee_tracker_excel
 
@@ -5787,57 +5835,75 @@ def employee_incentive_tracker_page():
         st.info("No incentive calculation months found in the system.")
         return
 
-    with st.sidebar:
-        if vmart_logo_uri and unlimited_logo_uri and limeroad_logo_uri:
-            st.markdown(
-                f'<div style="display:flex;justify-content:center;align-items:center;gap:0.5px;line-height:0;">'
-                f'<img src="{vmart_logo_uri}" style="width:48px;height:48px;object-fit:contain;display:block;">'
-                f'<img src="{unlimited_logo_uri}" style="width:48px;height:48px;object-fit:contain;display:block;">'
-                f'<img src="{limeroad_logo_uri}" style="width:48px;height:48px;object-fit:contain;display:block;">'
-                f'</div>',
-                unsafe_allow_html=True,
+    if is_employee:
+        emp_code = str(user.get("emp_code") or user.get("username", "")).strip()
+        with st.sidebar:
+            if vmart_logo_uri and unlimited_logo_uri and limeroad_logo_uri:
+                st.markdown(
+                    f'<div style="display:flex;justify-content:center;align-items:center;gap:0.5px;line-height:0;">'
+                    f'<img src="{vmart_logo_uri}" style="width:48px;height:48px;object-fit:contain;display:block;">'
+                    f'<img src="{unlimited_logo_uri}" style="width:48px;height:48px;object-fit:contain;display:block;">'
+                    f'<img src="{limeroad_logo_uri}" style="width:48px;height:48px;object-fit:contain;display:block;">'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+            render_html(
+                f"""
+                <div class="brand">
+                    <div class="brand-title">V MART<br>Incentive Tracker</div>
+                    <div class="brand-subtitle">Employee Self-Service Portal</div>
+                </div>
+                """
             )
-        render_html(
-            f"""
-            <div class="brand">
-                <div class="brand-title">V MART<br>Incentive Tracker</div>
-                <div class="brand-subtitle">Employee Self-Service Portal</div>
-            </div>
-            """
+            st.markdown(f"**👤 {user['display_name']}**")
+            st.caption(f"Employee Code: **{emp_code}**")
+            if user.get("designation"):
+                st.caption(f"Designation: **{user['designation']}**")
+            if user.get("store_name"):
+                st.caption(f"Location: **{user['store_name']}**")
+            if user.get("zone"):
+                st.caption(f"Zone: **{user['zone']}**")
+
+            st.markdown("<div style='margin-top:20px;'></div>", unsafe_allow_html=True)
+            if st.button("🚪 Logout", use_container_width=True, type="secondary"):
+                logout_user(None, f"Employee logout for {emp_code}")
+
+        st.markdown('<div class="page-title">My Incentive Tracker</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="page-subtitle">Track your approved incentive payout details across all schemes.</div>',
+            unsafe_allow_html=True,
         )
-        st.markdown(f"**👤 {user['display_name']}**")
-        st.caption(f"Employee Code: **{emp_code}**")
-        if user.get("designation"):
-            st.caption(f"Designation: **{user['designation']}**")
-        if user.get("store_name"):
-            st.caption(f"Location: **{user['store_name']}**")
-        if user.get("zone"):
-            st.caption(f"Zone: **{user['zone']}**")
 
-        st.markdown("<div style='margin-top:20px;'></div>", unsafe_allow_html=True)
-        if st.button("🚪 Logout", use_container_width=True, type="secondary"):
-            logout_user(None, f"Employee logout for {emp_code}")
-
-    # Main view
-    st.markdown('<div class="page-title">My Incentive Tracker</div>', unsafe_allow_html=True)
-    st.markdown(
-        '<div class="page-subtitle">Track your approved incentive payout details across all schemes.</div>',
-        unsafe_allow_html=True,
-    )
-
-    col_m, col_btn = st.columns([0.65, 0.35], gap="medium")
-    with col_m:
-        selected_month = st.selectbox(
-            "Select Incentive Month",
-            months,
-            format_func=lambda x: x.strftime("%B %Y"),
-            key="emp_tracker_month",
+        col_m, col_btn = st.columns([0.65, 0.35], gap="medium", vertical_alignment="bottom")
+        with col_m:
+            selected_month = st.selectbox(
+                "Select Incentive Month",
+                months,
+                format_func=lambda x: x.strftime("%B %Y"),
+                key="emp_tracker_month",
+            )
+    else:
+        st.markdown('<div class="page-title">Employee Incentive Tracker</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="page-subtitle">View and verify approved employee incentive payout details across all schemes.</div>',
+            unsafe_allow_html=True,
         )
+        col_search, col_m, col_btn = st.columns([0.35, 0.35, 0.30], gap="medium", vertical_alignment="bottom")
+        with col_search:
+            default_c = st.session_state.get("admin_emp_search_code", "10595")
+            emp_code = st.text_input("Search Employee Code", value=default_c, key="admin_emp_search_input").strip()
+            st.session_state["admin_emp_search_code"] = emp_code
+        with col_m:
+            selected_month = st.selectbox(
+                "Select Incentive Month",
+                months,
+                format_func=lambda x: x.strftime("%B %Y"),
+                key="admin_tracker_month",
+            )
 
     tracker_data = get_employee_tracker_data(emp_code, selected_month)
 
     with col_btn:
-        st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
         if tracker_data:
             excel_bytes = build_employee_tracker_excel(tracker_data)
             st.download_button(
@@ -5860,44 +5926,25 @@ def employee_incentive_tracker_page():
 
 
 def main():
-    # 1. Restore persistent session across page reloads / refreshes
+    # 1. Check for authenticated session in active tab session_state or tab query params
     if "user" not in st.session_state:
         auth_token = None
         try:
             auth_token = st.query_params.get("auth")
         except Exception:
             pass
-        if not auth_token and hasattr(st, "context") and hasattr(st.context, "cookies"):
-            try:
-                auth_token = st.context.cookies.get("st_auth")
-            except Exception:
-                pass
 
         if auth_token:
             user_data = get_auth_session(str(auth_token))
             if user_data:
                 st.session_state.user = user_data
-                try:
-                    if "auth" not in st.query_params:
-                        st.query_params["auth"] = str(auth_token)
-                except Exception:
-                    pass
 
-    # 2. If not authenticated, display login screen
+    # 2. If not authenticated, require login - NO access granted without credentials
     if "user" not in st.session_state:
         login_screen()
         return
 
     user = st.session_state.user
-
-    # Keep active session cookie synchronized in background once per session
-    try:
-        active_token = st.query_params.get("auth")
-        if active_token and st.session_state.get("_cookie_synced") != str(active_token):
-            sync_session_cookie(str(active_token))
-            st.session_state["_cookie_synced"] = str(active_token)
-    except Exception:
-        pass
 
     # Employee Role routing: Dedicated Incentive Tracker View ONLY!
     if str(user.get("role", "")).upper() == "EMPLOYEE":
@@ -5930,9 +5977,9 @@ def main():
         )
 
         if user["role"] == "ADMIN":
-            page_options = ["Home", "PRERNA", "DHOOM", "1Click", "1ClickApp", "SnapUp", "Upload & Run", "Run History", "User Access"]
+            page_options = ["Home", "PRERNA", "DHOOM", "1Click", "1ClickApp", "SnapUp", "Employee Tracker", "Upload & Run", "Run History", "User Access"]
         elif user["role"] == "VIEWER":
-            page_options = ["Home", "PRERNA", "DHOOM", "1Click", "1ClickApp", "SnapUp"]
+            page_options = ["Home", "PRERNA", "DHOOM", "1Click", "1ClickApp", "SnapUp", "Employee Tracker"]
         else:
             allowed_nav = get_allowed_filters(user)
             applicable_nav = get_scoped_applicable_schemes(user, allowed_nav)
@@ -5992,6 +6039,8 @@ def main():
         one_click_app_page()
     elif page == "SnapUp":
         snap_up_page()
+    elif page == "Employee Tracker":
+        employee_incentive_tracker_page()
     elif page == "Upload & Run":
         admin_upload_page()
     elif page == "Run History":
