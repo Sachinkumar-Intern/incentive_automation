@@ -1411,11 +1411,15 @@ def get_months():
                 FROM ({union_sql}) AS all_runs
                 WHERE month_date IS NOT NULL
                 GROUP BY month_date
-                ORDER BY MAX(last_run) DESC
+                ORDER BY month_date DESC
             """
             cursor.execute(query)
             rows = [r[0] for r in cursor.fetchall() if r[0] is not None]
             if rows:
+                rows.sort(
+                    key=lambda d: d.date() if isinstance(d, datetime) else d,
+                    reverse=True,
+                )
                 return rows
 
         if 'incentive_calculation' in existing_tables:
@@ -2824,9 +2828,18 @@ def admin_history_page():
         hdf["Updated"] = pd.to_datetime(hdf["updated_at"], errors="coerce")
         hdf["Status"] = hdf["status"].astype(str).str.upper()
 
+        hdf["_month_dt"] = pd.to_datetime(hdf["incentive_month"], errors="coerce")
+        hdf = hdf.sort_values(by=["_month_dt", "Created"], ascending=[False, False], na_position="last")
+
         filter_cols = st.columns(3, gap="medium")
         with filter_cols[0]:
-            month_options = ["All"] + sorted(hdf["Month"].dropna().unique().tolist(), reverse=True)
+            unique_months = (
+                hdf.dropna(subset=["Month"])
+                .drop_duplicates(subset=["Month"])
+                .sort_values(by="_month_dt", ascending=False)["Month"]
+                .tolist()
+            )
+            month_options = ["All"] + unique_months
             month_filter = st.selectbox("Month", month_options, key="history_month_filter")
         with filter_cols[1]:
             status_options = ["All"] + sorted(hdf["Status"].unique().tolist())
@@ -4913,7 +4926,7 @@ def one_click_page():
     avg = summary.get("avg", 0.0)
     eligible = summary.get("eligible", 0)
 
-    if count == 0 and force_recompute:
+    if force_recompute:
         with st.spinner("Calculating 1Click incentives..."):
             summary, _ = get_cached_1click_bundle(selected_month_str, force_recompute=True)
             count = summary.get("count", 0)
@@ -5192,7 +5205,7 @@ def one_click_app_page():
     avg = summary.get("avg", 0.0)
     eligible = summary.get("eligible", 0)
 
-    if count == 0 and force_recompute:
+    if force_recompute:
         with st.spinner("Calculating 1ClickApp incentives..."):
             summary, _ = get_cached_1click_app_bundle(selected_month_str, force_recompute=True)
             count = summary.get("count", 0)
@@ -5510,7 +5523,7 @@ def snap_up_page():
     avg_ach = summary.get("avg", 0.0)
     eligible_count = summary.get("eligible", 0)
 
-    if emp_count == 0 and force_recompute:
+    if force_recompute:
         with st.spinner("Calculating SnapUp incentives..."):
             summary, _ = get_cached_snapup_bundle(selected_month_str, force_recompute=True)
             emp_count = summary.get("count", 0)

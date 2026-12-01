@@ -11,11 +11,17 @@ import pandas as pd
 # ============================================================
 # DATABASE CONFIGURATION
 # ============================================================
+try:
+    from config import DB_CONFIG as _CFG_DB
+except Exception:
+    _CFG_DB = {}
+
 DB_CONFIG = {
-    "host": "localhost",
-    "user": "root",
-    "password": "Aug@2026",
-    "database": "incentive_automation",
+    "host": os.getenv("INCENTIVE_DB_HOST") or _CFG_DB.get("host", "localhost"),
+    "port": int(os.getenv("INCENTIVE_DB_PORT") or _CFG_DB.get("port", 3306)),
+    "user": os.getenv("INCENTIVE_DB_USER") or _CFG_DB.get("user", "root"),
+    "password": os.getenv("INCENTIVE_DB_PASSWORD") or _CFG_DB.get("password", "Aug@2026"),
+    "database": os.getenv("INCENTIVE_DB_NAME") or _CFG_DB.get("database", "incentive_automation"),
 }
 
 
@@ -934,6 +940,20 @@ def get_dhoom_designation(
 def get_latest_attendance_month(
     connection
 ):
+
+    configured_month = (os.getenv("INCENTIVE_MONTH") or "").strip()
+    if configured_month:
+        for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%Y-%m", "%B %Y", "%b-%y"):
+            try:
+                dt = pd.to_datetime(configured_month, format=fmt, errors="raise")
+                return dt.date().replace(day=1)
+            except Exception:
+                continue
+        try:
+            dt = pd.to_datetime(configured_month, dayfirst=True, errors="raise")
+            return dt.date().replace(day=1)
+        except Exception:
+            pass
 
     cursor = connection.cursor()
 

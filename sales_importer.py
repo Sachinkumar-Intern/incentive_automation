@@ -12,12 +12,17 @@ import mysql.connector
 BASE_DIR = Path(__file__).resolve().parent
 INPUT_DIR = BASE_DIR / "input"
 
+try:
+    from config import DB_CONFIG as _CFG_DB
+except Exception:
+    _CFG_DB = {}
+
 MYSQL_CONFIG = {
-    "host": os.getenv("INCENTIVE_DB_HOST", "localhost"),
-    "port": int(os.getenv("INCENTIVE_DB_PORT", "3306")),
-    "user": os.getenv("INCENTIVE_DB_USER", "root"),
-    "password": os.getenv("INCENTIVE_DB_PASSWORD", ""),
-    "database": os.getenv("INCENTIVE_DB_NAME", "incentive_automation"),
+    "host": os.getenv("INCENTIVE_DB_HOST") or _CFG_DB.get("host", "localhost"),
+    "port": int(os.getenv("INCENTIVE_DB_PORT") or _CFG_DB.get("port", 3306)),
+    "user": os.getenv("INCENTIVE_DB_USER") or _CFG_DB.get("user", "root"),
+    "password": os.getenv("INCENTIVE_DB_PASSWORD") or _CFG_DB.get("password", ""),
+    "database": os.getenv("INCENTIVE_DB_NAME") or _CFG_DB.get("database", "incentive_automation"),
 }
 
 
@@ -222,9 +227,14 @@ def get_performance_month(cursor):
     into employee_attendance.
     """
 
-    configured_month = os.getenv("INCENTIVE_MONTH")
+    configured_month = (os.getenv("INCENTIVE_MONTH") or "").strip()
     if configured_month:
-        return pd.to_datetime(configured_month).date()
+        for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%Y-%m", "%B %Y", "%b-%y"):
+            try:
+                return pd.to_datetime(configured_month, format=fmt, errors="raise").date().replace(day=1)
+            except Exception:
+                continue
+        return pd.to_datetime(configured_month, dayfirst=True).date().replace(day=1)
 
     cursor.execute(
         """

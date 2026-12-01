@@ -93,19 +93,7 @@ DESIGNATION_GROUP_MAP: dict[str, DesignationGroup] = {
 # ==============================================================================
 DEFAULT_STORE_SLABS: list[dict[str, Any]] = [
     {
-        "Achievement Slab": "Below 50%",
-        "CSA /FM": 0.0,
-        "SM": 0.0,
-        "ASM": 0.0,
-    },
-    {
-        "Achievement Slab": "50% - 75%",
-        "CSA /FM": 20.0,
-        "SM": 4.0,
-        "ASM": 2.4,
-    },
-    {
-        "Achievement Slab": "Above 75%",
+        "Achievement Slab": "Above 74.4%",
         "CSA /FM": 40.0,
         "SM": 8.0,
         "ASM": 4.8,
@@ -114,11 +102,7 @@ DEFAULT_STORE_SLABS: list[dict[str, Any]] = [
 
 DEFAULT_RM_SLABS: list[dict[str, Any]] = [
     {
-        "Achievement Slab": "Below 50%",
-        "Incentive": 0.0,
-    },
-    {
-        "Achievement Slab": "50% - 99.9%",
+        "Achievement Slab": "74.5% - 99.9%",
         "Incentive": 2.0,
     },
     {

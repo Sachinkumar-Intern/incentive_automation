@@ -8,12 +8,17 @@ from mysql.connector import Error
 # MYSQL CONFIGURATION
 # ============================================================
 
+try:
+    from config import DB_CONFIG as _CFG_DB
+except Exception:
+    _CFG_DB = {}
+
 DB_CONFIG = {
-    "host": os.getenv("INCENTIVE_DB_HOST", "localhost"),
-    "port": int(os.getenv("INCENTIVE_DB_PORT", "3306")),
-    "user": os.getenv("INCENTIVE_DB_USER", "root"),
-    "password": os.getenv("INCENTIVE_DB_PASSWORD", ""),
-    "database": os.getenv("INCENTIVE_DB_NAME", "incentive_automation"),
+    "host": os.getenv("INCENTIVE_DB_HOST") or _CFG_DB.get("host", "localhost"),
+    "port": int(os.getenv("INCENTIVE_DB_PORT") or _CFG_DB.get("port", 3306)),
+    "user": os.getenv("INCENTIVE_DB_USER") or _CFG_DB.get("user", "root"),
+    "password": os.getenv("INCENTIVE_DB_PASSWORD") or _CFG_DB.get("password", ""),
+    "database": os.getenv("INCENTIVE_DB_NAME") or _CFG_DB.get("database", "incentive_automation"),
 }
 
 
@@ -701,7 +706,7 @@ def import_attendance(connection):
             "per employee in this monthly summary."
         )
 
-        return
+        raise ValueError("Duplicate Employee Codes found in attendance.xlsx.")
 
     # --------------------------------------------------------
     # CHECK EMPLOYEES EXIST IN EMPLOYEE MASTER
@@ -774,7 +779,7 @@ def import_attendance(connection):
 
     # Use the month selected in the Upload & Run dashboard.
     # Fall back to manual input only when this script is run directly.
-    attendance_month_input = os.getenv("INCENTIVE_MONTH")
+    attendance_month_input = (os.getenv("INCENTIVE_MONTH") or "").strip()
 
     if not attendance_month_input:
 
@@ -782,24 +787,26 @@ def import_attendance(connection):
             "\nEnter attendance month (YYYY-MM-01): "
         ).strip()
 
-    try:
+    attendance_month = None
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%Y-%m", "%B %Y", "%b-%y"):
+        try:
+            dt = pd.to_datetime(attendance_month_input, format=fmt, errors="raise")
+            attendance_month = dt.date().replace(day=1)
+            break
+        except Exception:
+            continue
 
-        attendance_month = pd.to_datetime(
-            attendance_month_input,
-            format="%Y-%m-%d",
-            errors="raise"
-        ).date()
-
-    except Exception:
-
-        print(
-            "\nERROR: Invalid month."
-            "\nPlease use format YYYY-MM-01."
-        )
-
-        cursor.close()
-
-        return
+    if attendance_month is None:
+        try:
+            dt = pd.to_datetime(attendance_month_input, dayfirst=True, errors="raise")
+            attendance_month = dt.date().replace(day=1)
+        except Exception:
+            print(
+                f"\nERROR: Invalid month '{attendance_month_input}'."
+                "\nPlease use format YYYY-MM-01."
+            )
+            cursor.close()
+            raise RuntimeError(f"Invalid INCENTIVE_MONTH for attendance import: {attendance_month_input}")
 
     # --------------------------------------------------------
     # INSERT / UPDATE ATTENDANCE
@@ -890,7 +897,7 @@ def import_attendance(connection):
 
         cursor.close()
 
-        return
+        raise
 
     cursor.close()
 

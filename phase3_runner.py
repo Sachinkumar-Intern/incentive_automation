@@ -66,7 +66,7 @@ def run_pipeline(month_value):
     env["INCENTIVE_DB_USER"] = DB_CONFIG["user"]
     env["INCENTIVE_DB_PASSWORD"] = DB_CONFIG["password"]
     env["INCENTIVE_DB_NAME"] = DB_CONFIG["database"]
-    env["INCENTIVE_MONTH"] = month_value.strftime("01-%m-%Y")
+    env["INCENTIVE_MONTH"] = month_value.strftime("%Y-%m-01")
 
     results = []
     for step_name, script_path in PIPELINE:

@@ -7,12 +7,17 @@ import mysql.connector
 # CONFIGURATION
 # ============================================================
 
+try:
+    from config import DB_CONFIG as _CFG_DB
+except Exception:
+    _CFG_DB = {}
+
 DB_CONFIG = {
-    "host": os.getenv("INCENTIVE_DB_HOST", "localhost"),
-    "port": int(os.getenv("INCENTIVE_DB_PORT", "3306")),
-    "user": os.getenv("INCENTIVE_DB_USER", "root"),
-    "password": os.getenv("INCENTIVE_DB_PASSWORD", ""),
-    "database": os.getenv("INCENTIVE_DB_NAME", "incentive_automation"),
+    "host": os.getenv("INCENTIVE_DB_HOST") or _CFG_DB.get("host", "localhost"),
+    "port": int(os.getenv("INCENTIVE_DB_PORT") or _CFG_DB.get("port", 3306)),
+    "user": os.getenv("INCENTIVE_DB_USER") or _CFG_DB.get("user", "root"),
+    "password": os.getenv("INCENTIVE_DB_PASSWORD") or _CFG_DB.get("password", ""),
+    "database": os.getenv("INCENTIVE_DB_NAME") or _CFG_DB.get("database", "incentive_automation"),
 }
 
 INPUT_FILE = os.path.join(
@@ -27,7 +32,24 @@ DIAGNOSTIC_FILE = os.path.join(
     "monthly_ga_assignment_validation.xlsx"
 )
 
-ASSIGNMENT_MONTH = os.getenv("INCENTIVE_MONTH", "2026-08-01")
+
+def _normalize_month_str(raw_val):
+    s = (raw_val or "").strip()
+    if not s:
+        return "2026-08-01"
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%Y-%m", "%B %Y", "%b-%y"):
+        try:
+            dt = pd.to_datetime(s, format=fmt, errors="raise")
+            return dt.date().replace(day=1).strftime("%Y-%m-%d")
+        except Exception:
+            continue
+    dt = pd.to_datetime(s, dayfirst=True, errors="coerce")
+    if pd.notna(dt):
+        return dt.date().replace(day=1).strftime("%Y-%m-%d")
+    return s
+
+
+ASSIGNMENT_MONTH = _normalize_month_str(os.getenv("INCENTIVE_MONTH", "2026-08-01"))
 
 
 # ============================================================
@@ -722,7 +744,7 @@ def main():
         cursor.close()
         conn.close()
 
-        return
+        raise
 
     except Exception as e:
 
@@ -735,7 +757,7 @@ def main():
         cursor.close()
         conn.close()
 
-        return
+        raise
 
     finally:
 
