@@ -597,20 +597,25 @@ def inject_custom_css():
             div[data-testid="stCheckbox"] label p {
                 color: #1e293b !important;
             }
-            div[data-baseweb="input"],
-            div[data-baseweb="base-input"],
-            div[data-testid="stTextInput"] div[data-baseweb="base-input"] {
+            div[data-baseweb="input"] {
                 border: 1.5px solid #94a3b8 !important;
                 border-radius: 8px !important;
                 background-color: #ffffff !important;
                 box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
                 transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
             }
-            div[data-baseweb="input"]:focus-within,
-            div[data-baseweb="base-input"]:focus-within,
-            div[data-testid="stTextInput"] div[data-baseweb="base-input"]:focus-within {
+            div[data-baseweb="base-input"] {
+                border: none !important;
+                box-shadow: none !important;
+                background-color: transparent !important;
+            }
+            div[data-baseweb="input"]:focus-within {
                 border-color: #2563eb !important;
                 box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18) !important;
+            }
+            div[data-baseweb="base-input"]:focus-within {
+                border: none !important;
+                box-shadow: none !important;
             }
             div[data-baseweb="input"] input,
             div[data-baseweb="base-input"] input {
@@ -802,20 +807,27 @@ def inject_custom_css():
                 background-color: #3fa399 !important;
                 border-color: #2e857c !important;
             }
-            div[data-testid="stForm"] div[data-baseweb="input"],
-            div[data-testid="stForm"] div[data-baseweb="base-input"] {
-                border: 1.5px solid #0f172a !important;
+            div[data-testid="stForm"] div[data-baseweb="input"] {
+                border: 1px solid #f1f5f9 !important;
                 border-radius: 8px !important;
-                background-color: #ffffff !important;
+                background-color: #f8fafc !important;
+                box-shadow: none !important;
             }
-            div[data-testid="stForm"] div[data-baseweb="input"]:hover,
-            div[data-testid="stForm"] div[data-baseweb="base-input"]:hover {
-                border-color: #dc2626 !important;
+            div[data-testid="stForm"] div[data-baseweb="base-input"] {
+                border: none !important;
+                box-shadow: none !important;
+                background-color: transparent !important;
             }
-            div[data-testid="stForm"] div[data-baseweb="input"]:focus-within,
+            div[data-testid="stForm"] div[data-baseweb="input"]:hover {
+                border-color: #cbd5e1 !important;
+            }
+            div[data-testid="stForm"] div[data-baseweb="input"]:focus-within {
+                border-color: #4db6ac !important;
+                box-shadow: 0 0 0 2px rgba(77, 182, 172, 0.20) !important;
+            }
             div[data-testid="stForm"] div[data-baseweb="base-input"]:focus-within {
-                border-color: #dc2626 !important;
-                box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.20) !important;
+                border: none !important;
+                box-shadow: none !important;
             }
             </style>
             """,
