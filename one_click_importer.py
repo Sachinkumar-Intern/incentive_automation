@@ -936,9 +936,11 @@ def render_month_year_selector(
     """
     today = default_date or date.today().replace(day=1)
     options: list[date] = []
-    for y in range(today.year - 3, today.year + 3):
+    for y in range(today.year - 3, today.year + 1):
         for m in range(1, 13):
-            options.append(date(y, m, 1))
+            d = date(y, m, 1)
+            if d <= today:
+                options.append(d)
     options.sort(reverse=True)
     idx = options.index(today) if today in options else 0
     return st.selectbox(

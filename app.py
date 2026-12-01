@@ -113,6 +113,21 @@ def inject_custom_css():
                     radial-gradient(circle at 40% 0%, rgba(0, 188, 255, .04), transparent 24%),
                     #f4f6fb !important;
                 color: #0f172a !important;
+                font-size: 13.5px !important;
+            }
+
+            [data-testid="stMarkdownContainer"] p,
+            [data-testid="stMarkdownContainer"] li {
+                font-size: 13.5px;
+            }
+            [data-testid="stMarkdownContainer"] h2 {
+                font-size: 20px !important;
+            }
+            [data-testid="stMarkdownContainer"] h3 {
+                font-size: 17px !important;
+            }
+            [data-testid="stMarkdownContainer"] h4 {
+                font-size: 14.5px !important;
             }
 
             [data-testid="stHeader"] {
@@ -145,7 +160,7 @@ def inject_custom_css():
             }
 
             .brand-title {
-                font-size: 20px;
+                font-size: 17px;
                 line-height: 1.05;
                 font-weight: 800;
                 letter-spacing: -.4px;
@@ -155,22 +170,22 @@ def inject_custom_css():
             .brand-subtitle {
                 margin-top: 4px;
                 color: #64748b !important;
-                font-size: 11.5px;
+                font-size: 11px;
             }
 
             .page-title {
-                font-size: 42px;
-                line-height: 1.05;
+                font-size: 32px;
+                line-height: 1.08;
                 font-weight: 800;
-                letter-spacing: -1.3px;
+                letter-spacing: -0.9px;
                 margin-bottom: 4px;
                 color: #0f172a !important;
             }
 
             .page-subtitle {
                 color: #475569 !important;
-                font-size: 15px;
-                margin-bottom: 18px;
+                font-size: 13.5px;
+                margin-bottom: 14px;
             }
 
             .section-shell {
@@ -195,7 +210,7 @@ def inject_custom_css():
             }
 
             .section-title {
-                font-size: 26px;
+                font-size: 21px;
                 font-weight: 800;
                 margin: 0;
                 color: #0f172a !important;
@@ -203,9 +218,9 @@ def inject_custom_css():
 
             .section-caption {
                 color: #64748b !important;
-                font-size: 13px;
+                font-size: 12px;
                 margin-top: 3px;
-                margin-bottom: 14px;
+                margin-bottom: 12px;
             }
 
             .section-icon {
@@ -290,7 +305,7 @@ def inject_custom_css():
             }
 
             .kpi-label {
-                font-size: 11px;
+                font-size: 10.5px;
                 color: #64748b !important;
                 font-weight: 700;
                 letter-spacing: 0.4px;
@@ -298,32 +313,32 @@ def inject_custom_css():
             }
 
             .kpi-value {
-                font-size: 21px;
+                font-size: 19px;
                 line-height: 1.15;
                 font-weight: 800;
-                margin-top: 5px;
+                margin-top: 4px;
                 letter-spacing: -0.3px;
                 color: #0f172a !important;
             }
 
             .kpi-foot {
-                margin-top: 6px;
+                margin-top: 5px;
                 color: #64748b !important;
-                font-size: 11px;
+                font-size: 10.5px;
                 font-weight: 500;
             }
 
             .summary-title {
-                font-size: 14px;
+                font-size: 13px;
                 font-weight: 750;
                 margin: 1px 0 4px 0;
                 color: #0f172a !important;
             }
 
             .record-title {
-                font-size: 19px;
+                font-size: 16px;
                 font-weight: 750;
-                margin: 16px 0 7px 0;
+                margin: 14px 0 6px 0;
                 color: #0f172a !important;
             }
 
@@ -432,6 +447,7 @@ def inject_custom_css():
             button[data-testid="baseButton-primary"] div {
                 color: #ffffff !important;
                 font-weight: 700 !important;
+                font-size: 12.5px !important;
             }
             button[kind="primary"]:hover,
             button[data-testid="baseButton-primary"]:hover {
@@ -460,9 +476,14 @@ def inject_custom_css():
             button[data-testid="baseButton-secondary"] div,
             div[data-testid="stButton"] button:not([kind="primary"]) p,
             div[data-testid="stDownloadButton"] button:not([kind="primary"]) p,
-            div[data-testid="stFormSubmitButton"] button:not([kind="primary"]) p {
+            div[data-testid="stFormSubmitButton"] button:not([kind="primary"]) p,
+            div[data-testid="stPopover"] button p {
                 color: #0f172a !important;
                 font-weight: 650 !important;
+                font-size: 12.5px !important;
+            }
+            button[data-baseweb="tab"] p {
+                font-size: 13px !important;
             }
             button[kind="secondary"]:hover,
             button[data-testid="baseButton-secondary"]:hover,
@@ -487,11 +508,19 @@ def inject_custom_css():
                 color: #94a3b8 !important;
             }
 
-            /* File Uploader button label */
+            /* File Uploader button label & hide extra drag-and-drop instructions text */
             div[data-testid="stFileUploader"] button p,
             div[data-testid="stFileUploader"] button span {
                 color: #0f172a !important;
                 font-weight: 600 !important;
+                font-size: 12.5px !important;
+            }
+            div[data-testid="stFileUploaderDropzoneInstructions"] {
+                display: none !important;
+            }
+            div[data-testid="stFileUploaderDropzone"] {
+                padding: 8px 12px !important;
+                min-height: 0 !important;
             }
 
             .hierarchy-kpi-label {
@@ -550,7 +579,7 @@ def inject_custom_css():
             [data-testid="stSidebar"] [role="radiogroup"] label p {
                 color: #0f172a !important;
                 font-weight: 600 !important;
-                font-size: 13px !important;
+                font-size: 12.5px !important;
                 line-height: 1.25 !important;
                 margin: 0 !important;
             }
@@ -563,6 +592,7 @@ def inject_custom_css():
             label[data-testid="stWidgetLabel"] p {
                 color: #1e293b !important;
                 font-weight: 650 !important;
+                font-size: 13px !important;
             }
             div[data-testid="stCheckbox"] label p {
                 color: #1e293b !important;
@@ -819,6 +849,7 @@ def render_admin_kpi_cards(cards):
 def role_badge(role):
     styles = {
         "ADMIN": ("#7a45ff", "Admin"),
+        "1CLICK_ADMIN": ("#0ea5e9", "1Click Admin"),
         "ZONE": ("#16c784", "Zone"),
         "REGION": ("#16c6e8", "Region"),
         "STORE": ("#ff9f2f", "Store"),
@@ -2183,6 +2214,8 @@ def admin_user_management():
             for u in users:
                 if u["role"] == "ADMIN":
                     scope = "Full System Access"
+                elif u["role"] == "1CLICK_ADMIN":
+                    scope = "1Click & 1ClickApp (Pages + Upload & Run)"
                 elif u["role"] == "VIEWER":
                     scope = "Full Read-Only Access"
                 else:
@@ -2226,7 +2259,7 @@ def admin_user_management():
                 password = st.text_input("Temporary password", type="password", key="new_password")
                 role = st.selectbox(
                     "Access type",
-                    ["ADMIN", "VIEWER", "ZONE", "REGION", "STORE"],
+                    ["ADMIN", "1CLICK_ADMIN", "VIEWER", "ZONE", "REGION", "STORE"],
                     key="new_role",
                 )
 
@@ -2238,6 +2271,9 @@ def admin_user_management():
 
             if role == "ADMIN":
                 st.success("ADMIN has full system access. No Zone, Region or Store selection is required.")
+
+            elif role == "1CLICK_ADMIN":
+                st.success("1CLICK_ADMIN has full access to 1Click & 1ClickApp pages and their Upload & Run tabs.")
 
             elif role == "VIEWER":
                 st.info("VIEWER has read-only access to the same PRERNA, DHOOM and Home results available to ADMIN. Upload, Run History and User Access controls are not available.")
@@ -2351,6 +2387,8 @@ def admin_user_management():
         with info3:
             if selected_user["role"] == "ADMIN":
                 scope_text = "Full System Access"
+            elif selected_user["role"] == "1CLICK_ADMIN":
+                scope_text = "1Click & 1ClickApp Admin"
             elif selected_user["role"] == "VIEWER":
                 scope_text = "Full Read-Only Access"
             else:
@@ -2604,18 +2642,72 @@ def _get_template_file_data():
     return None, None, None
 
 
+def _render_upload_tab_1click():
+    _, logic_col = st.columns([0.72, 0.28])
+    with logic_col:
+        from incentive_logic_docs import get_logic_file_bundle
+        l_name, l_bytes, l_mime = get_logic_file_bundle("1CLICK")
+        st.download_button(
+            "📄 1Click Incentive Logic",
+            data=l_bytes,
+            file_name=l_name,
+            mime=l_mime,
+            use_container_width=True,
+            key="upload_1click_logic_download",
+            help="Download detailed conditions, slabs, and calculation logic for 1Click",
+        )
+    try:
+        import snapup_importer
+        snapup_importer.render_1click_upload_page()
+    except Exception as exc:
+        st.error(f"Error loading 1Click upload section: {exc}")
+
+
+def _render_upload_tab_1clickapp():
+    _, logic_col = st.columns([0.72, 0.28])
+    with logic_col:
+        from incentive_logic_docs import get_logic_file_bundle
+        l_name, l_bytes, l_mime = get_logic_file_bundle("1CLICKAPP")
+        st.download_button(
+            "📄 1ClickApp Incentive Logic",
+            data=l_bytes,
+            file_name=l_name,
+            mime=l_mime,
+            use_container_width=True,
+            key="upload_1clickapp_logic_download",
+            help="Download detailed conditions, slabs, and calculation logic for 1ClickApp",
+        )
+    try:
+        import snapup_importer
+        snapup_importer.render_1click_app_upload_page()
+    except Exception as exc:
+        st.error(f"Error loading 1ClickApp upload section: {exc}")
+
+
 def admin_upload_page():
-    if st.session_state.user.get("role") != "ADMIN":
+    user_role = str(st.session_state.user.get("role", "")).upper()
+    if user_role not in {"ADMIN", "1CLICK_ADMIN"}:
         st.error("Only ADMIN users can upload files or run incentives.")
         return
 
     if "upload_scheme_selection" not in st.session_state:
-        st.session_state.upload_scheme_selection = "PRERNA"
+        st.session_state.upload_scheme_selection = "1Click" if user_role == "1CLICK_ADMIN" else "PRERNA"
 
     st.markdown('<div class="page-title">Upload & Run</div>', unsafe_allow_html=True)
     st.markdown('<div class="page-subtitle">Upload input files, validate formats, configure slabs, and execute monthly incentive calculations.</div>', unsafe_allow_html=True)
 
-    # Five distinct tabs for instant, frictionless scheme navigation
+    if user_role == "1CLICK_ADMIN":
+        tab_1click, tab_1clickapp = st.tabs([
+            "⚡ 1Click",
+            "📱 1ClickApp",
+        ])
+        with tab_1click:
+            _render_upload_tab_1click()
+        with tab_1clickapp:
+            _render_upload_tab_1clickapp()
+        return
+
+    # Four distinct tabs for instant, frictionless scheme navigation
     tab_prerna, tab_1click, tab_1clickapp, tab_snapup = st.tabs([
         "📁 PRERNA / DHOOM",
         "⚡ 1Click",
@@ -2728,44 +2820,10 @@ def admin_upload_page():
             st.info("No monthly runs recorded yet.")
 
     with tab_1click:
-        _, logic_col = st.columns([0.72, 0.28])
-        with logic_col:
-            from incentive_logic_docs import get_logic_file_bundle
-            l_name, l_bytes, l_mime = get_logic_file_bundle("1CLICK")
-            st.download_button(
-                "📄 1Click Incentive Logic",
-                data=l_bytes,
-                file_name=l_name,
-                mime=l_mime,
-                use_container_width=True,
-                key="upload_1click_logic_download",
-                help="Download detailed conditions, slabs, and calculation logic for 1Click",
-            )
-        try:
-            import snapup_importer
-            snapup_importer.render_1click_upload_page()
-        except Exception as exc:
-            st.error(f"Error loading 1Click upload section: {exc}")
+        _render_upload_tab_1click()
 
     with tab_1clickapp:
-        _, logic_col = st.columns([0.72, 0.28])
-        with logic_col:
-            from incentive_logic_docs import get_logic_file_bundle
-            l_name, l_bytes, l_mime = get_logic_file_bundle("1CLICKAPP")
-            st.download_button(
-                "📄 1ClickApp Incentive Logic",
-                data=l_bytes,
-                file_name=l_name,
-                mime=l_mime,
-                use_container_width=True,
-                key="upload_1clickapp_logic_download",
-                help="Download detailed conditions, slabs, and calculation logic for 1ClickApp",
-            )
-        try:
-            import snapup_importer
-            snapup_importer.render_1click_app_upload_page()
-        except Exception as exc:
-            st.error(f"Error loading 1ClickApp upload section: {exc}")
+        _render_upload_tab_1clickapp()
 
     with tab_snapup:
         _, logic_col = st.columns([0.72, 0.28])
@@ -5991,6 +6049,8 @@ def main():
 
         if user["role"] == "ADMIN":
             page_options = ["Home", "PRERNA", "DHOOM", "1Click", "1ClickApp", "SnapUp", "Employee Tracker", "Upload & Run", "Run History", "User Access"]
+        elif user["role"] == "1CLICK_ADMIN":
+            page_options = ["1Click", "1ClickApp", "Upload & Run"]
         elif user["role"] == "VIEWER":
             page_options = ["Home", "PRERNA", "DHOOM", "1Click", "1ClickApp", "SnapUp", "Employee Tracker"]
         else:
