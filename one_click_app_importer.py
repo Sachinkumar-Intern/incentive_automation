@@ -836,6 +836,13 @@ def render_1click_app_upload_page() -> None:
         },
     }
 
+    from upload_templates import get_upload_template
+    template_type_map = {
+        "HRIS": "hris",
+        "STORE_MASTER": "one_click_store_master",
+        "APP_STORE_WISE": "app_store_wise",
+        "APP_EMP_INSTALL": "app_emp_install",
+    }
     uploaded = {}
     cols = st.columns(2, gap="medium")
     for idx, (label, defn) in enumerate(files_def.items()):
@@ -845,6 +852,15 @@ def render_1click_app_upload_page() -> None:
                 type=["xlsx", "xls", "xlsm", "csv"],
                 key=f"upload_{defn['key']}",
                 help=defn.get("help"),
+            )
+            tpl_fn, tpl_bytes, tpl_mime = get_upload_template(template_type_map[defn["type"]])
+            st.download_button(
+                f"Download {label} Template",
+                data=tpl_bytes,
+                file_name=tpl_fn,
+                mime=tpl_mime,
+                key=f"dl_tpl_1clickapp_{defn['key']}",
+                use_container_width=False,
             )
 
     b1, b2 = st.columns(2, gap="medium")

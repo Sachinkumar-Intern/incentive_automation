@@ -523,6 +523,51 @@ def inject_custom_css():
                 min-height: 0 !important;
             }
 
+            /* Template Download Links under each Upload box (link only, no card/button box) */
+            div[class*="st-key-dl_tpl_"],
+            div[class*="st-key-emp_tracker_template_dl_btn"] {
+                display: flex !important;
+                justify-content: flex-end !important;
+                width: 100% !important;
+                margin-top: -10px !important;
+                margin-bottom: 4px !important;
+            }
+            div[class*="st-key-dl_tpl_"] div[data-testid="stDownloadButton"],
+            div[class*="st-key-emp_tracker_template_dl_btn"] div[data-testid="stDownloadButton"] {
+                width: auto !important;
+            }
+            div[class*="st-key-dl_tpl_"] div[data-testid="stDownloadButton"] button,
+            div[class*="st-key-emp_tracker_template_dl_btn"] div[data-testid="stDownloadButton"] button {
+                background: transparent !important;
+                border: none !important;
+                box-shadow: none !important;
+                border-radius: 0 !important;
+                padding: 0 2px !important;
+                min-height: 0 !important;
+                height: auto !important;
+                width: auto !important;
+            }
+            div[class*="st-key-dl_tpl_"] div[data-testid="stDownloadButton"] button p,
+            div[class*="st-key-dl_tpl_"] div[data-testid="stDownloadButton"] button span,
+            div[class*="st-key-emp_tracker_template_dl_btn"] div[data-testid="stDownloadButton"] button p,
+            div[class*="st-key-emp_tracker_template_dl_btn"] div[data-testid="stDownloadButton"] button span {
+                color: #8b0000 !important;
+                font-size: 11.5px !important;
+                font-weight: 600 !important;
+                line-height: 1.2 !important;
+            }
+            div[class*="st-key-dl_tpl_"] div[data-testid="stDownloadButton"] button:hover,
+            div[class*="st-key-emp_tracker_template_dl_btn"] div[data-testid="stDownloadButton"] button:hover {
+                background: transparent !important;
+                border: none !important;
+                box-shadow: none !important;
+            }
+            div[class*="st-key-dl_tpl_"] div[data-testid="stDownloadButton"] button:hover p,
+            div[class*="st-key-emp_tracker_template_dl_btn"] div[data-testid="stDownloadButton"] button:hover p {
+                color: #b91c1c !important;
+                text-decoration: underline !important;
+            }
+
             .hierarchy-kpi-label {
                 color: #64748b !important;
                 font-size: 9px;
@@ -2758,12 +2803,22 @@ def admin_upload_page():
                 help="Download detailed conditions and calculation logic for PRERNA & DHOOM",
             )
 
+        from upload_templates import get_upload_template
         uploaded = {}
         columns = st.columns(2, gap="medium")
         for index, (label, definition) in enumerate(FILE_DEFINITIONS.items()):
             with columns[index % 2]:
                 uploaded[label] = st.file_uploader(
                     label, type=["xlsx", "xls", "xlsm", "csv"], key=f"phase3_{definition['key']}"
+                )
+                tpl_fn, tpl_bytes, tpl_mime = get_upload_template(definition["key"])
+                st.download_button(
+                    f"Download {label} Template",
+                    data=tpl_bytes,
+                    file_name=tpl_fn,
+                    mime=tpl_mime,
+                    key=f"dl_tpl_phase3_{definition['key']}",
+                    use_container_width=False,
                 )
 
         b1, b2 = st.columns(2)

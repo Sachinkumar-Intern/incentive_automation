@@ -956,6 +956,7 @@ def render_one_click_importer() -> None:
     """Render separate upload panels for the 1_Click input files."""
     month = render_month_year_selector("Incentive Month", key="one_click_month")
 
+    from upload_templates import get_upload_template
     col1, col2, col3, col4 = st.columns(4, gap="medium")
 
     with col1:
@@ -965,6 +966,8 @@ def render_one_click_importer() -> None:
             type=["xlsx", "xls", "xlsm", "csv"],
             key="one_click_hris_upload",
         )
+        fn, data, mime = get_upload_template("hris")
+        st.download_button("Download HRIS_ECOM Template", data=data, file_name=fn, mime=mime, key="dl_tpl_oc_hris", use_container_width=False)
 
     with col2:
         st.markdown("#### 2. Omni Orders Report")
@@ -973,6 +976,8 @@ def render_one_click_importer() -> None:
             type=["xlsx", "xls", "xlsm", "csv"],
             key="one_click_omni_upload",
         )
+        fn, data, mime = get_upload_template("omni_orders")
+        st.download_button("Download Omni Orders Report Template", data=data, file_name=fn, mime=mime, key="dl_tpl_oc_omni", use_container_width=False)
 
     with col3:
         st.markdown("#### 3. Monthly Store Target")
@@ -981,6 +986,8 @@ def render_one_click_importer() -> None:
             type=["xlsx", "xls", "xlsm", "csv"],
             key="one_click_target_upload",
         )
+        fn, data, mime = get_upload_template("monthly_store_target")
+        st.download_button("Download Monthly Store Target Template", data=data, file_name=fn, mime=mime, key="dl_tpl_oc_target", use_container_width=False)
 
     with col4:
         st.markdown("#### 4. Store Master")
@@ -989,6 +996,8 @@ def render_one_click_importer() -> None:
             type=["xlsx", "xls", "xlsm", "csv"],
             key="one_click_store_master_upload",
         )
+        fn, data, mime = get_upload_template("one_click_store_master")
+        st.download_button("Download Store Master Template", data=data, file_name=fn, mime=mime, key="dl_tpl_oc_sm", use_container_width=False)
 
     # Render interactive dynamic slabs configuration
     from one_click_incentive_calculator import render_slabs_editor_ui

@@ -1271,23 +1271,8 @@ def render_employee_tracker_upload_section() -> None:
     """Streamlit UI component to upload, validate, and manage valid incentive files."""
     import streamlit as st
 
-    top_left, top_right = st.columns([0.65, 0.35], gap="medium", vertical_alignment="center")
-    with top_left:
-        st.markdown("### 📤 Valid Incentive Upload")
-        st.caption("Upload the verified employee incentive file. The Employee Incentive Tracker sources all scheme names, payable amounts, rejection reasons, and employee details directly from this file.")
-
-    with top_right:
-        template_bytes = generate_tracker_sample_template()
-        st.download_button(
-            "⬇️ Download Valid Incentive Template (.xlsx)",
-            data=template_bytes,
-            file_name="Valid_Incentive_Upload_Template.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            use_container_width=True,
-            type="primary",
-            key="emp_tracker_template_dl_btn",
-            help="Download the sample Excel template matching the required columns and format.",
-        )
+    st.markdown("### 📤 Valid Incentive Upload")
+    st.caption("Upload the verified employee incentive file. The Employee Incentive Tracker sources all scheme names, payable amounts, rejection reasons, and employee details directly from this file.")
 
     st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
 
@@ -1296,6 +1281,16 @@ def render_employee_tracker_upload_section() -> None:
         type=["xlsx", "xls", "csv"],
         key="emp_tracker_file_uploader_widget",
         help="Upload the Excel or CSV file containing employee incentive records.",
+    )
+    template_bytes = generate_tracker_sample_template()
+    st.download_button(
+        "Download Valid Incentive File Template",
+        data=template_bytes,
+        file_name="Valid_Incentive_Upload_Template.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        use_container_width=False,
+        key="emp_tracker_template_dl_btn",
+        help="Download the sample Excel template matching the required columns and format.",
     )
 
     if uploaded_file is not None:

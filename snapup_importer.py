@@ -489,25 +489,30 @@ def render_1click_upload_page() -> None:
         "HRIS (Shared)": {
             "key": "1click_hris",
             "type": "HRIS",
+            "template_key": "hris",
             "help": "Shared employee details file across schemes",
         },
         "Store Master (Shared)": {
             "key": "1click_store_master",
             "type": "STORE_MASTER",
+            "template_key": "one_click_store_master",
             "help": "Shared store master mapping and leadership hierarchy",
         },
         "Omni Orders Report": {
             "key": "1click_omni",
             "type": "OMNI",
+            "template_key": "omni_orders",
             "help": "Raw omni orders report with sales and delivery statuses",
         },
         "Monthly Store Target": {
             "key": "1click_target",
             "type": "TARGET",
+            "template_key": "monthly_store_target",
             "help": "Store and region monthly targets file",
         },
     }
 
+    from upload_templates import get_upload_template
     uploaded = {}
     cols = st.columns(2, gap="medium")
     for idx, (label, defn) in enumerate(files_def.items()):
@@ -517,6 +522,15 @@ def render_1click_upload_page() -> None:
                 type=["xlsx", "xls", "xlsm", "csv"],
                 key=f"upload_1click_{defn['key']}",
                 help=defn.get("help"),
+            )
+            tpl_fn, tpl_bytes, tpl_mime = get_upload_template(defn["template_key"])
+            st.download_button(
+                f"Download {label} Template",
+                data=tpl_bytes,
+                file_name=tpl_fn,
+                mime=tpl_mime,
+                key=f"dl_tpl_1click_{defn['key']}",
+                use_container_width=False,
             )
 
     b1, b2 = st.columns(2)
@@ -574,20 +588,24 @@ def render_snapup_upload_page() -> None:
         "HRIS (Shared)": {
             "key": "snapup_hris",
             "type": "HRIS",
+            "template_key": "hris",
             "help": "Shared employee details file across schemes",
         },
         "Store Master (Shared)": {
             "key": "snapup_store_master",
             "type": "STORE_MASTER",
+            "template_key": "one_click_store_master",
             "help": "Shared store master mapping and leadership hierarchy",
         },
         "SnapUp Sales File": {
             "key": "snapup_sales",
             "type": "SNAPUP",
+            "template_key": "snapup_sales",
             "help": "SnapUp offline sales file for the month",
         },
     }
 
+    from upload_templates import get_upload_template
     uploaded = {}
     cols = st.columns(2, gap="medium")
     for idx, (label, defn) in enumerate(files_def.items()):
@@ -597,6 +615,15 @@ def render_snapup_upload_page() -> None:
                 type=["xlsx", "xls", "xlsm", "csv"],
                 key=f"upload_snapup_{defn['key']}",
                 help=defn.get("help"),
+            )
+            tpl_fn, tpl_bytes, tpl_mime = get_upload_template(defn["template_key"])
+            st.download_button(
+                f"Download {label} Template",
+                data=tpl_bytes,
+                file_name=tpl_fn,
+                mime=tpl_mime,
+                key=f"dl_tpl_snapup_{defn['key']}",
+                use_container_width=False,
             )
 
     b1, b2 = st.columns(2)
