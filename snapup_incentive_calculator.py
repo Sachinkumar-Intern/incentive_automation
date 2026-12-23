@@ -1346,6 +1346,8 @@ def save_snapup_results_to_db(df: pd.DataFrame, month_name: str) -> int:
             record = tuple(None if pd.isna(v) else v for v in row)
             records.append(record)
 
+        from one_click_importer import clamp_records_to_table
+        records = clamp_records_to_table(cur, records, cols, "snapup_calculated_results")
         cur.executemany(insert_sql, records)
         conn.commit()
         inserted_count = len(records)

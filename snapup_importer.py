@@ -406,6 +406,11 @@ def import_snapup_sales(uploaded_file, month_name, replace_existing=True):
         cur = conn.cursor()
         cur.execute(CREATE_SNAPUP_SALES_TABLE_SQL)
         _assert_table_exists(cur, SNAPUP_SALES_TABLE)
+        try:
+            from one_click_importer import clamp_records_to_table
+            records = clamp_records_to_table(cur, records, SNAPUP_SALES_COLUMNS, SNAPUP_SALES_TABLE)
+        except Exception:
+            pass
 
         if replace_existing:
             cur.execute(

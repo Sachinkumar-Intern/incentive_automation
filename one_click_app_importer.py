@@ -626,6 +626,8 @@ def import_1click_app_store_wise(
         )
         """
 
+        from one_click_importer import clamp_records_to_table
+        records = clamp_records_to_table(cur, records, STORE_WISE_CANONICAL_COLUMNS, TABLE_APP_STORE_WISE)
         for i in range(0, len(records), BATCH_SIZE):
             batch = records[i : i + BATCH_SIZE]
             cur.executemany(insert_sql, batch)
@@ -722,6 +724,8 @@ def import_1click_app_emp_install(
         )
         """
 
+        from one_click_importer import clamp_records_to_table
+        records = clamp_records_to_table(cur, records, EMP_INSTALL_CANONICAL_COLUMNS, TABLE_APP_EMP_INSTALL)
         for i in range(0, len(records), BATCH_SIZE):
             batch = records[i : i + BATCH_SIZE]
             cur.executemany(insert_sql, batch)

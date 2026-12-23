@@ -212,6 +212,13 @@ def sync_master_configs(cursor, conn, force_sync=False):
     except Exception as exc:
         print(f"  [WARN] Could not initialize Employee Tracker tables: {exc}")
 
+    # 7. Widen narrow string columns on one_click_omni_orders (prevents 1406 Data too long)
+    try:
+        from one_click_importer import _ensure_omni_column_widths
+        _ensure_omni_column_widths(cursor, conn)
+    except Exception as exc:
+        print(f"  [WARN] Could not widen one_click_omni_orders columns: {exc}")
+
 
 def ensure_all_tables(force_sync=False):
     schema_file = BASE_DIR / "database_schema.sql"

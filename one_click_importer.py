@@ -363,6 +363,57 @@ def _to_records(df: pd.DataFrame, columns: list[str]) -> list[tuple]:
     return records
 
 
+def _get_table_char_limits(cursor, table_name: str) -> dict[str, int]:
+    """Return {column_name_lower: max_char_len} for string columns in table_name."""
+    cursor.execute(
+        """
+        SELECT LOWER(COLUMN_NAME), CHARACTER_MAXIMUM_LENGTH
+        FROM information_schema.columns
+        WHERE table_schema = DATABASE()
+          AND table_name = %s
+          AND CHARACTER_MAXIMUM_LENGTH IS NOT NULL
+        """,
+        (table_name,),
+    )
+    return {str(col): int(max_len) for col, max_len in cursor.fetchall() if max_len and int(max_len) > 0}
+
+
+def clamp_records_to_table(cursor, records: list[tuple], columns: list[str], table_name: str) -> list[tuple]:
+    """Truncate any string value exceeding its MySQL column max length to prevent Error 1406."""
+    limits = _get_table_char_limits(cursor, table_name)
+    col_limits = [limits.get(str(c).lower()) for c in columns]
+    if not any(col_limits):
+        return records
+    out: list[tuple] = []
+    for rec in records:
+        changed = False
+        vals = list(rec)
+        for idx, limit in enumerate(col_limits):
+            if limit is not None and vals[idx] is not None and not isinstance(vals[idx], (int, float, Decimal, date, datetime)):
+                s_val = vals[idx] if isinstance(vals[idx], str) else str(vals[idx])
+                if len(s_val) > limit:
+                    vals[idx] = s_val[:limit]
+                    changed = True
+        out.append(tuple(vals) if changed else rec)
+    return out
+
+
+def _ensure_omni_column_widths(cursor, conn) -> None:
+    """Ensure store_code and sitecode on one_click_omni_orders allow up to 255 chars."""
+    limits = _get_table_char_limits(cursor, OMNI_TABLE)
+    alters = []
+    for col in ("store_code", "sitecode"):
+        if col in limits and limits[col] < 255:
+            alters.append(f"MODIFY COLUMN `{col}` VARCHAR(255) DEFAULT NULL")
+    if alters:
+        alter_body = ", ".join(alters)
+        try:
+            cursor.execute(f"ALTER TABLE `{OMNI_TABLE}` {alter_body}, ALGORITHM=INPLACE, LOCK=NONE")
+        except Exception:
+            cursor.execute(f"ALTER TABLE `{OMNI_TABLE}` {alter_body}")
+        conn.commit()
+
+
 def _hris_aliases() -> dict[str, str]:
     return {
         "employee_code": "employee_code",
@@ -665,6 +716,7 @@ def import_hris_ecom(uploaded_file) -> dict[str, int]:
     try:
         cur = conn.cursor()
         _assert_table_exists(cur, HRIS_TABLE)
+        records = clamp_records_to_table(cur, records, HRIS_COLUMNS, HRIS_TABLE)
         for batch in _chunks(records, size=2000):
             cur.executemany(sql, batch)
         conn.commit()
@@ -749,7 +801,9 @@ def import_omni_orders(uploaded_file, replace_existing: bool = False) -> dict[st
             df.loc[mask_unmatched, "employee_code"] = None
 
         # Build records after unlinked employee codes have been set to NULL
+        _ensure_omni_column_widths(cur, conn)
         records = _to_records(df, OMNI_COLUMNS)
+        records = clamp_records_to_table(cur, records, OMNI_COLUMNS, OMNI_TABLE)
 
         if replace_existing:
             cur.execute(f"DELETE FROM `{OMNI_TABLE}`")
@@ -802,6 +856,7 @@ def import_monthly_store_target(uploaded_file, replace_existing: bool = True) ->
     try:
         cur = conn.cursor()
         _assert_table_exists(cur, TARGET_TABLE)
+        records = clamp_records_to_table(cur, records, TARGET_COLUMNS, TARGET_TABLE)
 
         if replace_existing:
             cur.execute(f"TRUNCATE TABLE `{TARGET_TABLE}`")
@@ -869,6 +924,7 @@ def import_store_master(uploaded_file, replace_existing: bool = False) -> dict[s
         cur = conn.cursor()
         cur.execute(CREATE_STORE_MASTER_TABLE_SQL)
         _assert_table_exists(cur, STORE_MASTER_TABLE)
+        records = clamp_records_to_table(cur, records, STORE_MASTER_COLUMNS, STORE_MASTER_TABLE)
 
         if replace_existing:
             cur.execute(f"TRUNCATE TABLE `{STORE_MASTER_TABLE}`")

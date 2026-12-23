@@ -2745,6 +2745,15 @@ def save_1click_results_to_db(display_df: pd.DataFrame, month_name: str, conn=No
                 float(r[22]), float(r[23]), float(r[24]), float(r[25]),
                 float(r[26]), float(r[27]), str(r[28]), str(r[29])
             ))
+        from one_click_importer import clamp_records_to_table
+        res_cols = [
+            "month_name", "scheme", "store_name", "zone", "region", "site_name",
+            "employee_code", "employee_name", "designation", "date_of_joining", "date_of_leaving",
+            "target", "sale", "individual_sale", "ach_pct", "overall_orders", "soh_orders", "soh_pct", "ssf_orders", "ssf_pct", "employment_status", "group_desg",
+            "rm_amount", "sm_amount", "asm_amount", "csa_amount",
+            "eligible_amount", "payable_amount", "eligible_status", "remarks",
+        ]
+        rows_to_insert = clamp_records_to_table(cur, rows_to_insert, res_cols, RESULTS_TABLE_1CLICK)
         cur.executemany(insert_sql, rows_to_insert)
         conn.commit()
         return True
